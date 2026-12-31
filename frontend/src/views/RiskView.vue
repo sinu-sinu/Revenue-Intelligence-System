@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import MetricCard from '@/components/common/MetricCard.vue'
+import { computed, ref, watch } from 'vue'
 import MultiSelect from '@/components/common/MultiSelect.vue'
+import Pager from '@/components/common/Pager.vue'
 import RangeSlider from '@/components/common/RangeSlider.vue'
 import DealList from '@/components/deals/DealList.vue'
 import { useDeals, useFilters as useFilterOptions, useSummary } from '@/composables/useDeals'
 import { useFilterState } from '@/composables/useFilterState'
+import { errorText, money } from '@/format'
 import {
-  CurrencyDollarIcon,
-  ExclamationTriangleIcon,
-  ArrowTrendingUpIcon,
-  TableCellsIcon,
   ArrowPathIcon,
   AdjustmentsHorizontalIcon,
 } from '@heroicons/vue/24/solid'
@@ -28,14 +25,19 @@ const {
   resetFilters,
 } = useFilterState()
 
-const { data: dealsData, isLoading: dealsLoading } = useDeals(filters)
+const PAGE_SIZE = 50
+const offset = ref(0)
+watch(filters, () => { offset.value = 0 }, { flush: 'sync' })
+const pagedFilters = computed(() => ({ ...filters.value, limit: PAGE_SIZE, offset: offset.value }))
+
+const { data: dealsData, isLoading: dealsLoading, error } = useDeals(pagedFilters)
 const { data: filterOptions } = useFilterOptions()
 const { data: summary } = useSummary()
 
 const deals = computed(() => dealsData.value?.deals ?? [])
 
 const riskCategories = computed(() => filterOptions.value?.risk_categories ?? [])
-const accounts = computed(() => filterOptions.value?.accounts?.slice(0, 50) ?? [])
+const accounts = computed(() => filterOptions.value?.accounts ?? [])
 const salesAgents = computed(() => filterOptions.value?.sales_agents ?? [])
 const products = computed(() => filterOptions.value?.products ?? [])
 
@@ -52,50 +54,39 @@ function handleSort(column: string) {
 <template>
   <div class="space-y-6">
     <!-- Header -->
-    <div class="flex items-center justify-between animate-in">
+    <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-3xl font-semibold text-surface-50 tracking-tight">Risk Analysis</h1>
-        <p class="mt-2 text-surface-400">Deals sorted by risk and value priority</p>
+        <h1 class="text-3xl font-semibold text-surface-50 tracking-tight">Scored deals</h1>
+        <p class="mt-2 text-surface-400">Rule-based scores on list prices. Nearly every deal scores High or Critical, so this is not a work queue.</p>
       </div>
       <button
         @click="resetFilters"
         class="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-800 hover:bg-surface-700 text-surface-200 rounded-xl border border-surface-700 transition-all text-sm font-medium"
       >
         <ArrowPathIcon class="w-4 h-4" />
-        Reset Filters
+        Reset filters
       </button>
     </div>
 
-    <!-- Summary Metrics -->
-    <div v-if="summary" class="grid grid-cols-1 md:grid-cols-4 gap-5 animate-in stagger-1">
-      <MetricCard
-        label="At-Risk Revenue"
-        :value="summary.at_risk_revenue"
-        :icon="CurrencyDollarIcon"
-        variant="danger"
-      />
-      <MetricCard
-        label="High Risk Deals"
-        :value="summary.high_risk_count"
-        :icon="ExclamationTriangleIcon"
-        variant="warning"
-      />
-      <MetricCard
-        label="Avg Win Probability"
-        :value="summary.avg_win_probability"
-        :icon="ArrowTrendingUpIcon"
-        variant="success"
-      />
-      <MetricCard
-        label="Showing"
-        :value="`${deals.length} of ${summary.total_deals}`"
-        :icon="TableCellsIcon"
-        variant="accent"
-      />
-    </div>
+    <!-- Filtered and whole-pipeline totals -->
+    <dl v-if="dealsData && summary" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="card-dark p-4">
+        <dt class="text-sm text-surface-400">Matching the filters</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums text-surface-50">
+          {{ dealsData.total.toLocaleString('en-US') }} deals, {{ money(dealsData.list_value, 'USD') }}
+        </dd>
+      </div>
+      <div class="card-dark p-4">
+        <dt class="text-sm text-surface-400">Whole sample pipeline</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums text-surface-50">
+          {{ summary.total_deals.toLocaleString('en-US') }} deals, {{ money(summary.total_list_value, 'USD') }}
+        </dd>
+      </div>
+    </dl>
+    <p v-if="error" role="alert" class="card-dark p-4 text-amber-200">{{ errorText(error) }}</p>
 
     <!-- Filters -->
-    <div class="bg-surface-900 border border-surface-800 rounded-2xl shadow-card p-6 animate-in stagger-2 relative z-20" style="overflow: visible;">
+    <div class="bg-surface-900 border border-surface-800 rounded-2xl shadow-card p-6 relative z-20" style="overflow: visible;">
       <div class="flex items-center gap-3 mb-5">
         <AdjustmentsHorizontalIcon class="w-5 h-5 text-accent-500" />
         <h3 class="text-sm font-semibold text-surface-200">Filters</h3>
@@ -146,7 +137,7 @@ function handleSort(column: string) {
     </div>
 
     <!-- Deal Table -->
-    <div class="animate-in stagger-3 relative z-10">
+    <div v-if="!error" class="relative z-10 space-y-4">
       <DealList
         :deals="deals"
         :loading="dealsLoading"
@@ -154,6 +145,7 @@ function handleSort(column: string) {
         :sort-order="sortOrder"
         @sort="handleSort"
       />
+      <Pager v-if="dealsData" v-model:offset="offset" :limit="PAGE_SIZE" :total="dealsData.total" />
     </div>
   </div>
 </template>

@@ -97,7 +97,7 @@ class ExplainerService:
             # Load LightGBM model
             model_path = self.models_dir / "lgbm_model.pkl"
             if not model_path.exists():
-                self._init_error = f"Model not found at {model_path}. Please train the model first."
+                self._init_error = "The demo scores use rules. No matching SHAP model is installed."
                 logger.error(self._init_error)
                 self._initialized = True
                 return False

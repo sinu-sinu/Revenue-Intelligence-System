@@ -51,11 +51,14 @@ class DealListResponse(BaseModel):
     deals: list[DealSummary]
     total: int = Field(..., description="Total deals matching filters")
     limit: int = Field(..., description="Limit applied")
+    offset: int = Field(..., description="Rows skipped")
+    list_value: float = Field(..., description="List value of all matching deals")
 
 
 class SummaryStats(BaseModel):
     """Dashboard summary statistics."""
     total_deals: int = Field(..., description="Total number of active deals")
+    total_list_value: float = Field(..., description="List value of the whole pipeline")
     at_risk_revenue: float = Field(..., description="Total revenue at risk")
     high_risk_count: int = Field(..., description="Count of high/critical risk deals")
     avg_win_probability: float = Field(..., description="Average win probability")

@@ -42,6 +42,7 @@ from models.evaluation.evaluate import ModelEvaluator, print_evaluation_report
 from models.tracking.experiment_tracker import ExperimentTracker
 
 # Configure logging
+Path("logs").mkdir(exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -340,8 +341,6 @@ def main():
     
     args = parser.parse_args()
     
-    # Ensure logs directory exists
-    Path("logs").mkdir(exist_ok=True)
     
     # Run training
     results = train_pipeline(

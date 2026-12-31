@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import ChangesView from './views/ChangesView.vue'
 import DashboardView from './views/DashboardView.vue'
 import RiskView from './views/RiskView.vue'
 import DealView from './views/DealView.vue'
@@ -7,6 +8,11 @@ import ForecastView from './views/ForecastView.vue'
 const routes = [
   {
     path: '/',
+    name: 'changes',
+    component: ChangesView,
+  },
+  {
+    path: '/sandbox',
     name: 'dashboard',
     component: DashboardView,
   },

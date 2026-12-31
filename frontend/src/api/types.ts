@@ -35,16 +35,20 @@ export interface DealFilters {
   sort_by?: string
   sort_order?: 'asc' | 'desc'
   limit?: number
+  offset?: number
 }
 
 export interface DealListResponse {
   deals: DealSummary[]
   total: number
   limit: number
+  offset: number
+  list_value: number
 }
 
 export interface SummaryStats {
   total_deals: number
+  total_list_value: number
   at_risk_revenue: number
   high_risk_count: number
   avg_win_probability: number
@@ -102,19 +106,98 @@ export interface ForecastResponse {
   summary: ForecastSummary
 }
 
-// SHAP Explanation types
-export interface FeatureContribution {
-  feature: string
-  value: any
-  contribution: number
-  explanation: string
+// Pipeline changes
+export const categoryLabels = {
+  added: 'Added',
+  pushed: 'Pushed later',
+  pulled_in: 'Pulled in',
+  resized: 'Resized',
+  won: 'Won',
+  lost: 'Lost',
+  outcome_changed: 'Closed outcome changed',
+  missing: 'Missing from later export',
+  unexplained: 'Unexplained',
+} as const
+
+export type ChangeCategory = keyof typeof categoryLabels
+
+export interface Snapshot {
+  id: string
+  as_of: string
+  imported_at: string
+  rows: number
+  sample: boolean
 }
 
-export interface DealExplanation {
+export interface DealSide {
+  amount: number | null
+  projected_close: string | null
+  stage: string
+  outcome: 'open' | 'won' | 'lost'
+}
+
+export interface DealChange {
   opportunity_id: string
-  win_probability: number
-  base_value: number
-  top_positive: FeatureContribution[]
-  top_negative: FeatureContribution[]
-  summary_text: string
+  account: string
+  owner: string
+  categories: ChangeCategory[]
+  period_effect: number
+  before: DealSide | null
+  after: DealSide | null
+  evidence: string[]
+  question: string | null
+}
+
+export interface BridgeRow {
+  category: ChangeCategory
+  deals: number
+  added: number
+  removed: number
+  net: number
+}
+
+export interface CurrencyChanges {
+  currency: string
+  opening: number
+  closing: number
+  reconciled: boolean
+  bridge: BridgeRow[]
+  review: DealChange[]
+  largest: DealChange[]
+  changes: DealChange[]
+  data_gaps: { amount: number; projected_close: number; owner: number }
+}
+
+export interface ChangeReport {
+  earlier: Snapshot
+  later: Snapshot
+  period_start: string
+  period_end: string
+  currencies: CurrencyChanges[]
+  verdicts: Record<string, boolean>
+}
+
+export interface ChangesRequest {
+  earlier?: string
+  later?: string
+  start?: string
+  end?: string
+}
+
+export interface VerdictRequest {
+  earlier: string
+  later: string
+  opportunity_id: string
+  worth_discussing: boolean | null
+}
+
+export interface Health {
+  status: string
+  demo_data: {
+    state: 'ok' | 'stale' | 'empty' | 'missing' | 'malformed'
+    message: string
+    source: string
+    rows: number
+    generated_at: string | null
+  }
 }

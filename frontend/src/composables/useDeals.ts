@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/vue-query'
+import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
-import { getDeals, getDeal, getSummary, getFilters } from '@/api/client'
+import { getDeals, getDeal, getHealth, getSummary, getFilters } from '@/api/client'
 import type { DealFilters } from '@/api/types'
 
 export function useDeals(filters: Ref<DealFilters>) {
   return useQuery({
     queryKey: ['deals', filters],
     queryFn: () => getDeals(filters.value),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000, // 5 minutes
   })
 }
@@ -26,6 +27,10 @@ export function useSummary() {
     queryFn: getSummary,
     staleTime: 5 * 60 * 1000,
   })
+}
+
+export function useHealth() {
+  return useQuery({ queryKey: ['health'], queryFn: getHealth })
 }
 
 export function useFilters() {

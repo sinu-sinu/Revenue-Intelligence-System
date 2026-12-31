@@ -5,6 +5,7 @@ import { ArrowTrendingUpIcon, ArrowTrendingDownIcon, MinusIcon } from '@heroicon
 const props = defineProps<{
   label: string
   value: string | number
+  format?: 'currency' | 'percent'
   subValue?: string
   trend?: 'up' | 'down' | 'neutral'
   icon?: Component
@@ -14,16 +15,15 @@ const props = defineProps<{
 
 function formatValue(value: string | number): string {
   if (typeof value === 'number') {
+    if (props.format === 'percent') return (value * 100).toFixed(0) + '%'
+    if (props.format !== 'currency') return value.toLocaleString('en-US')
     if (value >= 1000000) {
       return `$${(value / 1000000).toFixed(1)}M`
     }
     if (value >= 1000) {
       return `$${(value / 1000).toFixed(0)}K`
     }
-    if (value < 1 && value > 0) {
-      return `${(value * 100).toFixed(0)}%`
-    }
-    return value.toLocaleString()
+    return '$' + value.toLocaleString('en-US')
   }
   return value
 }
@@ -47,11 +47,11 @@ const trendIcon = computed(() => {
 </script>
 
 <template>
-  <div class="card-dark p-5 hover:shadow-card-hover transition-all duration-300 group glow-border">
+  <div class="card-dark p-5 hover:shadow-card-hover transition-all duration-300 group">
     <div class="flex items-start justify-between">
       <div class="flex-1 min-w-0">
         <p class="text-sm font-medium text-surface-400 truncate">{{ label }}</p>
-        <p class="mt-2 text-2xl font-semibold text-surface-50 font-mono tracking-tight whitespace-nowrap">{{ formatValue(value) }}</p>
+        <p class="mt-2 text-2xl font-semibold text-surface-50 tabular-nums tracking-tight break-words">{{ formatValue(value) }}</p>
         <div v-if="subValue || trend" class="mt-2 flex items-center gap-2">
           <div
             v-if="trend"
@@ -71,9 +71,9 @@ const trendIcon = computed(() => {
       <!-- Icon -->
       <div
         v-if="icon"
-        :class="[iconColors, 'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ml-4']"
+        :class="[iconColors, 'w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ml-4']"
       >
-        <component :is="icon" class="w-6 h-6" />
+        <component :is="icon" class="w-5 h-5" />
       </div>
 
       <!-- Circular Progress (optional) -->

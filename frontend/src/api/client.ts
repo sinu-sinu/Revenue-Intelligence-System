@@ -1,13 +1,17 @@
 import axios from 'axios'
 import type {
+  ChangeReport,
+  ChangesRequest,
   DealDetail,
-  DealExplanation,
   DealFilters,
   DealListResponse,
   FilterOptions,
   ForecastRequest,
   ForecastResponse,
+  Health,
+  Snapshot,
   SummaryStats,
+  VerdictRequest,
 } from './types'
 
 const api = axios.create({
@@ -48,6 +52,9 @@ export async function getDeals(filters: DealFilters = {}): Promise<DealListRespo
   if (filters.limit) {
     params.set('limit', String(filters.limit))
   }
+  if (filters.offset) {
+    params.set('offset', String(filters.offset))
+  }
 
   const { data } = await api.get<DealListResponse>(`/deals?${params.toString()}`)
   return data
@@ -55,11 +62,6 @@ export async function getDeals(filters: DealFilters = {}): Promise<DealListRespo
 
 export async function getDeal(id: string): Promise<DealDetail> {
   const { data } = await api.get<DealDetail>(`/deals/${id}`)
-  return data
-}
-
-export async function getDealExplanation(id: string): Promise<DealExplanation> {
-  const { data } = await api.get<DealExplanation>(`/deals/${id}/explanation`)
   return data
 }
 
@@ -76,6 +78,32 @@ export async function getFilters(): Promise<FilterOptions> {
 // Forecast API
 export async function getForecast(request: ForecastRequest = {}): Promise<ForecastResponse> {
   const { data } = await api.post<ForecastResponse>('/forecast', request)
+  return data
+}
+
+// Pipeline changes API
+export async function getSnapshots(): Promise<Snapshot[]> {
+  const { data } = await api.get<Snapshot[]>('/snapshots')
+  return data
+}
+
+export async function importSnapshot(file: File): Promise<{ snapshot: Snapshot; created: boolean }> {
+  const { data } = await api.post('/snapshots', file, { headers: { 'Content-Type': 'text/csv' } })
+  return data
+}
+
+export async function getChanges(params: ChangesRequest): Promise<ChangeReport> {
+  const { data } = await api.get<ChangeReport>('/changes', { params })
+  return data
+}
+
+export async function setVerdict(verdict: VerdictRequest): Promise<Record<string, boolean>> {
+  const { data } = await api.put<Record<string, boolean>>('/changes/verdict', verdict)
+  return data
+}
+
+export async function getHealth(): Promise<Health> {
+  const { data } = await api.get<Health>('/health')
   return data
 }
 

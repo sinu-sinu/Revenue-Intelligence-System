@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import DataTable from '@/components/common/DataTable.vue'
 import RiskBadge from '@/components/common/RiskBadge.vue'
 import type { DealSummary } from '@/api/types'
@@ -36,7 +36,7 @@ const columns = [
     label: 'Value',
     sortable: true,
     align: 'right' as const,
-    format: (v: number) => `$${v.toLocaleString()}`,
+    format: (v: number) => `$${v.toLocaleString('en-US')}`,
   },
 ]
 
@@ -59,6 +59,9 @@ function handleSort(column: string) {
     @sort="handleSort"
     @row-click="handleRowClick"
   >
+    <template #cell-opportunity_id="{ value }">
+      <RouterLink :to="`/deals/${value}`" class="text-accent-300 hover:underline" @click.stop>{{ value }}</RouterLink>
+    </template>
     <template #cell-risk_category="{ value }">
       <RiskBadge :category="value" size="sm" />
     </template>

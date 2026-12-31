@@ -5,10 +5,26 @@ Provides REST API endpoints for the Vue.js frontend.
 Run with: uvicorn api.main:app --reload --port 8000
 """
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import deals_router, forecast_router, health_router
+from api.routes import changes_router, deals_router, forecast_router, health_router
+from app.services.data_loader import data_loader
+
+logger = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Check the demo data once at startup. A problem is reported, not fatal."""
+    status = data_loader.status()
+    log = logger.info if status.state == "ok" else logger.warning
+    log("Demo data is %s: %s", status.state, status.message)
+    yield
+
 
 # Create FastAPI app
 app = FastAPI(
@@ -16,14 +32,12 @@ app = FastAPI(
     description="""
     REST API for the Revenue Intelligence System.
 
-    Provides endpoints for:
-    - **Deals**: List, filter, and view deal details with risk scores
-    - **Forecasts**: Monte Carlo revenue forecasting with P10/P50/P90 bands
-    - **Health**: Service health checks
-
-    The API wraps the existing ML models and business logic from the core module.
+    - **Changes**: Import dated pipeline exports and reconcile what moved between them
+    - **Deals** and **Forecast**: Demo only. Scores and forecasts are simulated
+    - **Health**: Process status and demo data freshness
     """,
     version="2.0.0",
+    lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -44,6 +58,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(health_router, prefix="/api")
+app.include_router(changes_router, prefix="/api")
 app.include_router(deals_router, prefix="/api")
 app.include_router(forecast_router, prefix="/api")
 
@@ -57,6 +72,7 @@ async def root():
         "docs": "/docs",
         "endpoints": {
             "health": "/api/health",
+            "changes": "/api/changes",
             "deals": "/api/deals",
             "forecast": "/api/forecast",
         },

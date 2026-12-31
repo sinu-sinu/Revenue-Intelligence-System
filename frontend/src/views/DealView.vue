@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DealDetailComponent from '@/components/deals/DealDetail.vue'
 import { useDeal } from '@/composables/useDeals'
+import { errorText } from '@/format'
 import { ArrowLeftIcon } from '@heroicons/vue/24/solid'
 
 const route = useRoute()
@@ -21,10 +22,10 @@ function goBack() {
     <!-- Back Button -->
     <button
       @click="goBack"
-      class="inline-flex items-center gap-2 text-surface-400 hover:text-surface-200 transition-colors text-sm font-medium animate-in"
+      class="inline-flex items-center gap-2 text-surface-400 hover:text-surface-200 transition-colors text-sm font-medium"
     >
       <ArrowLeftIcon class="w-4 h-4" />
-      <span>Back to Risk Dashboard</span>
+      <span>Back</span>
     </button>
 
     <!-- Loading -->
@@ -35,7 +36,7 @@ function goBack() {
     <!-- Error -->
     <div v-else-if="error" class="card-dark p-6 border-rose-500/30">
       <h2 class="text-lg font-semibold text-rose-400">Error Loading Deal</h2>
-      <p class="text-surface-400 mt-2 text-sm">{{ error.message }}</p>
+      <p class="text-surface-400 mt-2 text-sm">{{ errorText(error) }}</p>
     </div>
 
     <!-- Deal Detail -->
