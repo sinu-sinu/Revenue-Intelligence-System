@@ -1,5 +1,7 @@
 # Dataset - ACCEPTED FOR PHASE 1A
 
+> **Now used only for the dated backtest and the older training scripts.** The app's win model uses a different dataset. See "Win chance" in the [main README](../README.md).
+
 > **Status**: Production dataset for ML pipeline  
 > **Review Date**: December 2024  
 > **Decision**: Approved for Phase 1A implementation

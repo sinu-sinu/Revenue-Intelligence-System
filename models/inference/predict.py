@@ -426,7 +426,7 @@ class DealPredictor:
     def save_predictions(
         self,
         predictions: pd.DataFrame,
-        output_path: str = "data/predictions/latest_predictions.csv"
+        output_path: str = "data/predictions/simulated_predictions.csv"
     ) -> str:
         """
         Save predictions to disk.
@@ -446,7 +446,7 @@ class DealPredictor:
         logger.info(f"Saved predictions to {output_path}")
         
         # Also save metadata
-        meta_path = output_path.parent / "predictions_metadata.json"
+        meta_path = output_path.parent / "simulated_metadata.json"
         metadata = {
             "generated_at": datetime.now().isoformat(),
             "n_predictions": len(predictions),
@@ -461,7 +461,7 @@ class DealPredictor:
     
     def load_predictions(
         self,
-        path: str = "data/predictions/latest_predictions.csv"
+        path: str = "data/predictions/simulated_predictions.csv"
     ) -> pd.DataFrame:
         """
         Load precomputed predictions from disk.
@@ -488,7 +488,7 @@ class DealPredictor:
         return pred_df
 
 
-def generate_predictions(output_path: str = "data/predictions/latest_predictions.csv") -> str:
+def generate_predictions(output_path: str = "data/predictions/simulated_predictions.csv") -> str:
     """
     Generate and save predictions for all open deals.
     

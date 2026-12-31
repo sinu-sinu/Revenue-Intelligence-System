@@ -10,16 +10,16 @@ The first investment should be two consecutive, anonymized pipeline exports from
 
 ## Status
 
-Updated 31 December 2026, after the first build. The sections below this one describe the project before it.
+Updated 31 December 2026, after the win model was added. The sections below this one describe the project before it.
 
 | Roadmap item | State |
 |---|---|
-| 1 Restore and stabilize | Built. An install into an empty environment passes the tests. CI and the containers have not run yet, because nothing is pushed and Docker was off. |
-| 1 Validate demo data | Built. Missing, malformed, empty and stale files each get their own message. The app no longer offers SHAP. |
+| 1 Restore and stabilize | Built. An install into an empty environment passes the tests. CI on GitHub runs the tests, builds the frontend and starts the containers. |
+| 1 Validate demo data | Built. Missing, malformed, empty and stale files each get their own message. The old SHAP page is gone. The win model now shows its own reasons for each estimate. |
 | Duplicate scoring code | Removed on the owner's decision, without a parity test. Nothing used `RiskCalculator` or `RiskScorer`. The demo generator in `models/inference/predict.py` keeps its own rules. |
 | 2 Dated label and backtest | Built on the sample data. Features use only events dated before each cutoff. |
-| 2 Compare baselines | Done where data exists. LightGBM had a worse Brier score than the best simple baseline in both held-out quarters, so the rules stay. There is no stage history, CRM probability or manager forecast to compare with. |
-| 2 Versioned model bundle | Not started. It depends on a model winning. |
+| 2 Compare baselines | Done where data exists. LightGBM had a worse Brier score than the best simple baseline in both held-out quarters, so it was not used. There is no stage history, CRM probability or manager forecast to compare with. A LightGBM model trained later on IBM's Sales Win/Loss sample does beat simple baselines and replaced the simulated scores and forecast. That data has no dates, so this comparison still needs a customer's history. |
+| 2 Versioned model bundle | Partly built. The win model is saved with its settings, data source and test results, and the app checks that its scores match the model. It is trained on IBM's sample, not on customer data. |
 | 3 Change report | Built and tested on fictional exports. No real export has been tried. |
 | 3 Review list | Built, with a yes or no answer per deal and a largest-deal list to compare against. The target of 7 in 10 needs four real weekly reviews. |
 | 3 Remove a commitment and compare to goal | Not started. It depends on pilot evidence. |

@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import changes_router, deals_router, forecast_router, health_router
+from api.routes import changes_router, deals_router, health_router, model_router
 from app.services.data_loader import data_loader
 
 logger = logging.getLogger("uvicorn.error")
@@ -19,10 +19,10 @@ logger = logging.getLogger("uvicorn.error")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Check the demo data once at startup. A problem is reported, not fatal."""
+    """Check the model files once at startup. A problem is reported, not fatal."""
     status = data_loader.status()
     log = logger.info if status.state == "ok" else logger.warning
-    log("Demo data is %s: %s", status.state, status.message)
+    log("Win model is %s: %s", status.state, status.message)
     yield
 
 
@@ -33,8 +33,8 @@ app = FastAPI(
     REST API for the Revenue Intelligence System.
 
     - **Changes**: Import dated pipeline exports and reconcile what moved between them
-    - **Deals** and **Forecast**: Demo only. Scores and forecasts are simulated
-    - **Health**: Process status and demo data freshness
+    - **Deals** and **Model**: Win chances from a model trained on a public sample of deals
+    - **Health**: Process status and state of the model files
     """,
     version="2.0.0",
     lifespan=lifespan,
@@ -60,7 +60,7 @@ app.add_middleware(
 app.include_router(health_router, prefix="/api")
 app.include_router(changes_router, prefix="/api")
 app.include_router(deals_router, prefix="/api")
-app.include_router(forecast_router, prefix="/api")
+app.include_router(model_router, prefix="/api")
 
 
 @app.get("/")
@@ -74,7 +74,7 @@ async def root():
             "health": "/api/health",
             "changes": "/api/changes",
             "deals": "/api/deals",
-            "forecast": "/api/forecast",
+            "model": "/api/model",
         },
     }
 

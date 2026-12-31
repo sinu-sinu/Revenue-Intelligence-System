@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
+import { CheckIcon, XMarkIcon } from '@heroicons/vue/20/solid'
 import DataTable from '@/components/common/DataTable.vue'
-import RiskBadge from '@/components/common/RiskBadge.vue'
+import ChanceBar from '@/components/model/ChanceBar.vue'
 import type { DealSummary } from '@/api/types'
 import { money } from '@/format'
 
@@ -11,14 +12,13 @@ defineEmits<{ sort: [column: string] }>()
 const router = useRouter()
 const right = 'right' as const
 const columns = [
-  { key: 'account', label: 'Account', sortable: true },
-  { key: 'opportunity_id', label: 'Deal', sortable: true, secondary: true },
-  { key: 'sales_agent', label: 'Owner', sortable: true, secondary: true },
+  { key: 'opportunity_id', label: 'Deal', sortable: true },
   { key: 'product', label: 'Product', sortable: true, secondary: true },
-  { key: 'risk_score', label: 'Score', sortable: true, align: right },
-  { key: 'risk_category', label: 'Level' },
-  { key: 'win_probability', label: 'Win chance', sortable: true, secondary: true, align: right, format: (v: number) => `${(v * 100).toFixed(0)}%` },
-  { key: 'product_sales_price', label: 'List price', sortable: true, align: right, format: (v: number) => money(v, 'USD') },
+  { key: 'region', label: 'Region', sortable: true, secondary: true },
+  { key: 'channel', label: 'Sales channel', sortable: true, secondary: true },
+  { key: 'amount', label: 'Amount', sortable: true, secondary: true, align: right, format: (v: number) => money(v, 'USD') },
+  { key: 'win_chance', label: 'Win chance', sortable: true, align: right },
+  { key: 'won', label: 'What happened', sortable: true },
 ]
 </script>
 
@@ -34,13 +34,15 @@ const columns = [
     @sort="$emit('sort', $event)"
     @row-click="router.push(`/deals/${$event.opportunity_id}`)"
   >
-    <template #cell-account="{ value, row }">
-      <span :class="value === 'Unknown' ? 'text-ink-soft' : 'font-semibold'">{{ value === 'Unknown' ? 'No account' : value }}</span>
-      <RouterLink :to="`/deals/${row.opportunity_id}`" class="link block w-fit md:hidden" @click.stop>{{ row.opportunity_id }}</RouterLink>
-    </template>
-    <template #cell-opportunity_id="{ value }">
+    <template #cell-opportunity_id="{ value, row }">
       <RouterLink :to="`/deals/${value}`" class="link" @click.stop>{{ value }}</RouterLink>
+      <span class="block text-ink-soft md:hidden">{{ money(row.amount, 'USD') }}</span>
     </template>
-    <template #cell-risk_category="{ value }"><RiskBadge :category="value" /></template>
+    <template #cell-win_chance="{ value }"><ChanceBar :chance="value" /></template>
+    <template #cell-won="{ value }">
+      <span class="inline-flex items-center gap-1.5" :class="!value && 'text-ink-soft'">
+        <component :is="value ? CheckIcon : XMarkIcon" class="h-4 w-4" aria-hidden="true" />{{ value ? 'Won' : 'Lost' }}
+      </span>
+    </template>
   </DataTable>
 </template>

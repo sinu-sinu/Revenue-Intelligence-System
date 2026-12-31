@@ -10,7 +10,7 @@ router = APIRouter(prefix="/health", tags=["health"])
 
 
 class DataStatusResponse(BaseModel):
-    """State of the demo predictions file."""
+    """State of the win model and its test deals."""
     state: str
     message: str
     source: str
@@ -23,7 +23,7 @@ class HealthResponse(BaseModel):
     status: str
     timestamp: datetime
     version: str
-    demo_data: DataStatusResponse
+    win_model: DataStatusResponse
 
 
 @router.get("", response_model=HealthResponse)
@@ -31,11 +31,11 @@ async def health_check():
     """
     Health check endpoint.
 
-    Status covers the process only. demo_data describes the predictions file.
+    Status covers the process only. win_model describes the model files.
     """
     return HealthResponse(
         status="healthy",
         timestamp=datetime.now(),
         version="2.0.0",
-        demo_data=DataStatusResponse(**vars(data_loader.status())),
+        win_model=DataStatusResponse(**vars(data_loader.status())),
     )

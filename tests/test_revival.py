@@ -3,9 +3,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 import pytest
-from pydantic import ValidationError
 
-from api.schemas.forecast import ForecastRequest
 from core.forecasting.revenue_forecast import RevenueForecast
 from models.inference.predict import DealPredictor
 
@@ -34,11 +32,6 @@ def test_partial_month_excludes_out_of_window_wins():
         datetime(2017, 1, 1), horizon_days=35, period="month",
     )
     assert totals.cumulative_p50.tolist() == [0, 10]
-
-
-def test_invalid_period():
-    with pytest.raises(ValidationError):
-        ForecastRequest(period="year")
 
 
 def test_no_artifacts_does_not_report_success(tmp_path):

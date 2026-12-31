@@ -1,6 +1,10 @@
 # Revenue Intelligence System
 
-Compare two weekly pipeline exports and see what moved: deals pushed, pulled in, resized, won, lost or missing. Every change adds up to the difference in pipeline, and each one comes with a question for the owner.
+A sales app with three pages:
+
+- **Pipeline changes** compares two weekly exports from your CRM and shows which deals moved.
+- **Win chance** estimates how likely a deal is to close, and why.
+- **Model test** shows how often those estimates were right.
 
 ![Pipeline changes](docs/screenshots/pipeline-changes.png)
 
@@ -29,7 +33,11 @@ Open http://localhost:3000. The API docs are at http://localhost:8000/docs.
 
 With Docker, run `docker compose -f docker/docker-compose.yml up --build` instead.
 
-## Compare your own exports
+## Pipeline changes
+
+The report shows deals that were pushed, pulled in, resized, won, lost or missing. The changes add up to the difference in pipeline, and each one comes with a question for the deal's owner. It starts with made-up sample exports.
+
+To compare your own:
 
 1. Export open and recently closed deals from your CRM on two dates.
 2. Match the columns in [the sample exports guide](dataset/sample_exports/README.md).
@@ -39,38 +47,45 @@ The report covers the later export's calendar quarter until you set other dates.
 
 Copies are kept in `data/snapshots/`, which Git and Docker images ignore. To remove an export, delete its file there.
 
-## The sandbox
+## Win chance
 
-The Sandbox pages show an older experiment: rule-based scores and a simulated forecast on 2016–2017 sample deals. Do not use them to commit revenue or judge a rep.
+Enter a deal's amount, product, region, sales channel, competitor and the client's past purchases. The chance updates as you type, and the page shows what raises or lowers it.
 
-**Scored deals** lists the 1,589 sample deals in the Engaging stage, with filters for level, account, owner, product and score.
+![Win chance](docs/screenshots/win-chance.png)
 
-![Scored deals](docs/screenshots/risk-dashboard.png)
+The estimates come from a LightGBM model. It learned from IBM's "Sales Win/Loss" sample, a file of about 78,000 closed deals. It was then tested on 19,458 of those deals that it had not seen:
 
-**Deal detail** shows the rules that raised one deal's score.
+| Method | Ranking score (AUC, higher is better) | Error (Brier, lower is better) | Won among its top tenth |
+|---|---:|---:|---:|
+| LightGBM | 0.80 | 0.150 | 81% |
+| LightGBM without past purchases | 0.70 | 0.183 | 53% |
+| Win rate by past purchases | 0.65 | 0.167 | 76% |
+| Always guess the average | 0.50 | 0.199 | 27% |
 
-![Deal detail](docs/screenshots/deal-detail.png)
+![Model test](docs/screenshots/model-test.png)
 
-**Forecast** simulates sales over 4 to 26 weeks. How often real sales land inside its range is unknown.
+Know its limits before you rely on it:
 
-![Forecast](docs/screenshots/forecast.png)
+- It learned from one company's deals. Another company needs its own closed deals to train on.
+- It uses a deal's size range, not its exact amount. Outside the test deals, exact amounts won 37% of the time and round tens of thousands won 9%, probably because amounts were corrected after a win. With exact amounts the model scored 0.84, but it was probably reading part of the answer.
+- Past purchases matter most. If IBM updated that figure after deals closed, the row without it is the fairer result.
+- The data has no dates, so the model cannot say when a deal will close.
+- Predictions run low: they average 20%, while 27% of the test deals closed.
+- IBM's file does not say whether the deals are real, and no license was found for it. This repo includes 2,000 of its deals in `data/predictions/`, and the MIT license below does not cover them. Check this before any commercial use.
 
-A dated backtest found no reason to replace the rules with a trained model. It asked which open deals would be won within 28 days, using only what was known at each weekly cutoff:
+To train it again, run `python -m models.training.train_win_model`. The script downloads the data to `data/raw/`, which Git ignores, and saves nothing unless the model has a lower error than both simple methods. XGBoost scored slightly lower in a comparison, and averaging LightGBM with XGBoost and CatBoost gained almost nothing.
 
-| Held-out quarter | Brier, best simple baseline | Brier, LightGBM |
-|---|---:|---:|
-| 2017 Q3 | 0.106 | 0.122 |
-| 2017 Q4 | 0.098 | 0.100 |
+### Earlier experiments
 
-Lower is better. To repeat it, run `python -m models.evaluation.backtest`. Details are in [the report](experiments/backtest/report.json).
+Before this model, the app showed scores from a formula with random noise on 2016–2017 sample deals. A [dated backtest](experiments/backtest/report.json) found that LightGBM could not beat simple baselines on that data. To repeat it, run `python -m models.evaluation.backtest`.
 
-The older scripts in `models/training/` leak future outcomes into their features. Their metrics are not valid.
+The older scripts in `models/training/` (`train_pipeline`, `win_probability`, `time_to_close` and `tune_hyperparams`) leak future outcomes into their features. Their metrics are not valid.
 
 ## Interface rules
 
 Colors, type sizes and corner radii live in `frontend/src/style.css` and `frontend/tailwind.config.js`. Tailwind's default palette is switched off, so new screens can only use these tokens.
 
-- Blue means money entering the period and rust means money leaving it. Nothing else uses them, except the blue focus outline. Won deals stay neutral.
+- Blue means up: money entering the period, or a fact that raises a win chance. Rust means down. Nothing else uses them. The one exception is the focus outline. Won deals stay neutral.
 - On a date line, a hollow dot is the old close date and a solid dot is the new one.
 - Every page opens with `PageBand`, and its headline states the result where there is one.
 - Warnings use `Notice`, tables sit on a `.sheet`, and buttons and inputs use `.btn` and `.field`.
@@ -92,7 +107,9 @@ CI runs both, then starts the containers and requests a report through Nginx.
 | `api/` | FastAPI routes |
 | `frontend/src/` | Vue 3 app |
 | `models/evaluation/backtest.py` | Dated backtest |
-| `app/services/` | Loader for the sandbox data |
+| `models/win_model.py` | The win model: predictions and reasons |
+| `models/training/train_win_model.py` | Downloads the data, trains, tests and saves the model |
+| `app/services/` | Loads and checks the model and its test deals |
 | `dataset/` | Sample data |
 
 ## Author

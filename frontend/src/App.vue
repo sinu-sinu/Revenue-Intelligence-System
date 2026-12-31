@@ -3,21 +3,22 @@ import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import Notice from '@/components/layout/Notice.vue'
 import { useHealth } from '@/composables/useDeals'
-import { day } from '@/format'
 
 const route = useRoute()
 const { data: health } = useHealth()
 
-const sandbox = [
-  { path: '/sandbox', label: 'Overview' },
-  { path: '/risk', label: 'Scored deals' },
-  { path: '/forecast', label: 'Forecast' },
+const pages = [
+  { path: '/', label: 'Pipeline changes', short: 'Changes' },
+  { path: '/deals', label: 'Win chance' },
+  { path: '/model', label: 'Model test' },
 ]
-const inSandbox = computed(() => route.path !== '/')
-const demo = computed(() => health.value?.demo_data)
+const usesModel = computed(() => route.path !== '/')
+const problem = computed(() =>
+  health.value && health.value.win_model.state !== 'ok' ? health.value.win_model.message : '',
+)
 
 function isActive(path: string) {
-  return route.path === path || (path === '/risk' && route.path.startsWith('/deals'))
+  return route.path === path || (path === '/deals' && route.path.startsWith('/deals/'))
 }
 const tab = 'flex h-11 items-center border-b-2 md:h-14 text-sm transition-colors duration-100'
 const on = 'border-band-text text-band-text'
@@ -38,34 +39,26 @@ const off = 'border-transparent text-band-soft hover:text-band-text'
         </svg>
         Revenue Intelligence
       </RouterLink>
-      <nav aria-label="Main" class="flex basis-full items-center justify-between gap-4 md:flex-1 md:basis-0 md:gap-6">
-        <RouterLink to="/" :class="[tab, isActive('/') ? on : off]" class="whitespace-nowrap"><span class="hidden md:inline">Pipeline changes</span><span class="md:hidden">Changes</span></RouterLink>
-        <div role="group" aria-label="Sandbox" class="flex items-center gap-4 border-l border-band-line pl-4 md:gap-6 md:border-0 md:pl-0">
-          <span class="hidden text-sm text-band-soft md:inline" aria-hidden="true">Sandbox:</span>
-          <RouterLink
-            v-for="item in sandbox"
-            :key="item.path"
-            :to="item.path"
-            :class="[tab, isActive(item.path) ? on : off]"
-            class="whitespace-nowrap"
-          >
-            {{ item.label }}
-          </RouterLink>
-        </div>
+      <nav aria-label="Main" class="flex basis-full items-center gap-6 md:flex-1 md:basis-0">
+        <RouterLink
+          v-for="page in pages"
+          :key="page.path"
+          :to="page.path"
+          :class="[tab, isActive(page.path) ? on : off]"
+          class="whitespace-nowrap"
+        >
+          <template v-if="page.short">
+            <span class="hidden md:inline">{{ page.label }}</span><span class="md:hidden">{{ page.short }}</span>
+          </template>
+          <template v-else>{{ page.label }}</template>
+        </RouterLink>
       </nav>
     </div>
     </div>
-    <div v-if="inSandbox" class="bg-band-raised">
+    <div v-if="usesModel" class="bg-band-raised">
       <Notice class="mx-auto max-w-page px-4 py-2.5 sm:px-8">
-        <p>
-          Simulated scores on 2016–2017 sample deals. Do not use them to commit revenue or judge a rep.
-          <span v-if="demo?.generated_at" class="text-band-soft">
-            {{ demo.rows.toLocaleString('en-US') }} deals, scored {{ day(demo.generated_at) }}.
-          </span>
-        </p>
-        <p v-if="demo && ['missing', 'malformed', 'empty'].includes(demo.state)" role="alert" class="font-semibold">
-          {{ demo.message }}
-        </p>
+        <p>Trained on a public sample of sales deals published by IBM, not on your pipeline. Do not use it to commit revenue.</p>
+        <p v-if="problem" role="alert" class="font-semibold">{{ problem }}</p>
       </Notice>
     </div>
   </header>

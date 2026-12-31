@@ -42,3 +42,14 @@ export function shortDay(iso: string): string {
     timeZone: 'UTC',
   })
 }
+
+/** 0.4312 becomes "43%". Never shows 0% or 100%, because a prediction is never certain. */
+export function percent(share: number): string {
+  if (share > 0 && share < 0.01) return 'under 1%'
+  if (share < 1 && share > 0.99) return 'over 99%'
+  return `${Math.round(share * 100)}%`
+}
+
+export function count(value: number): string {
+  return value.toLocaleString('en-US')
+}

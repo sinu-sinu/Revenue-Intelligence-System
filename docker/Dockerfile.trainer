@@ -23,6 +23,6 @@ RUN pip install --no-cache-dir -c constraints.txt -e ".[training]"
 RUN mkdir -p models/artifacts logs data/predictions experiments
 
 # Default command for training
-CMD ["python", "-m", "models.training.train_pipeline"]
+CMD ["python", "-m", "models.training.train_win_model"]
 
 

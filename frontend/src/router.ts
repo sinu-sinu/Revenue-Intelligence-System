@@ -1,41 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ChangesView from './views/ChangesView.vue'
-import DashboardView from './views/DashboardView.vue'
-import RiskView from './views/RiskView.vue'
 import DealView from './views/DealView.vue'
-import ForecastView from './views/ForecastView.vue'
+import ModelView from './views/ModelView.vue'
+import WinChanceView from './views/WinChanceView.vue'
 
-const routes = [
-  {
-    path: '/',
-    name: 'changes',
-    component: ChangesView,
-  },
-  {
-    path: '/sandbox',
-    name: 'dashboard',
-    component: DashboardView,
-  },
-  {
-    path: '/risk',
-    name: 'risk',
-    component: RiskView,
-  },
-  {
-    path: '/deals/:id',
-    name: 'deal',
-    component: DealView,
-  },
-  {
-    path: '/forecast',
-    name: 'forecast',
-    component: ForecastView,
-  },
-]
-
-const router = createRouter({
+export default createRouter({
   history: createWebHistory(),
-  routes,
+  routes: [
+    { path: '/', component: ChangesView },
+    { path: '/deals', component: WinChanceView },
+    { path: '/deals/:id', component: DealView },
+    { path: '/model', component: ModelView },
+    // Addresses used before the trained model replaced the simulated scores.
+    { path: '/risk', redirect: '/deals' },
+    { path: '/sandbox', redirect: '/model' },
+    { path: '/forecast', redirect: '/model' },
+  ],
 })
-
-export default router
