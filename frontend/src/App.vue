@@ -2,23 +2,24 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import Notice from '@/components/layout/Notice.vue'
+import { useDatasets } from '@/composables/useDatasets'
 import { useHealth } from '@/composables/useDeals'
 
 const route = useRoute()
 const { data: health } = useHealth()
+const { active } = useDatasets()
 
 const pages = [
-  { path: '/', label: 'Pipeline changes', short: 'Changes' },
+  { path: '/', label: 'What changed' },
   { path: '/deals', label: 'Win chance' },
-  { path: '/model', label: 'Model test' },
 ]
-const usesModel = computed(() => route.path !== '/')
 const problem = computed(() =>
   health.value && health.value.win_model.state !== 'ok' ? health.value.win_model.message : '',
 )
 
 function isActive(path: string) {
-  return route.path === path || (path === '/deals' && route.path.startsWith('/deals/'))
+  // Accuracy explains the win chances, so it sits under them.
+  return route.path === path || (path === '/deals' && route.path.startsWith('/accuracy'))
 }
 const tab = 'flex h-11 items-center border-b-2 md:h-14 text-sm transition-colors duration-100'
 const on = 'border-band-text text-band-text'
@@ -47,17 +48,20 @@ const off = 'border-transparent text-band-soft hover:text-band-text'
           :class="[tab, isActive(page.path) ? on : off]"
           class="whitespace-nowrap"
         >
-          <template v-if="page.short">
-            <span class="hidden md:inline">{{ page.label }}</span><span class="md:hidden">{{ page.short }}</span>
-          </template>
-          <template v-else>{{ page.label }}</template>
+          {{ page.label }}
+        </RouterLink>
+        <RouterLink to="/data" :class="[tab, isActive('/data') ? on : off]" class="ml-auto min-w-0">
+          <span class="truncate"><span class="hidden sm:inline">Learned from: </span><span class="sm:hidden">Data: </span>{{ active?.name ?? 'Data' }}</span>
         </RouterLink>
       </nav>
     </div>
     </div>
-    <div v-if="usesModel" class="bg-band-raised">
+    <div v-if="problem || (active?.sample && route.path !== '/data')" class="bg-band-raised">
       <Notice class="mx-auto max-w-page px-4 py-2.5 sm:px-8">
-        <p>Trained on a public sample of sales deals published by IBM, not on your pipeline. Do not use it to commit revenue.</p>
+        <p v-if="active?.sample && route.path !== '/data'">
+          Win chances come from IBM’s public sample deals, not from yours. Do not use them to commit revenue.
+          <RouterLink to="/data" class="whitespace-nowrap underline underline-offset-2">Use your own deals</RouterLink>
+        </p>
         <p v-if="problem" role="alert" class="font-semibold">{{ problem }}</p>
       </Notice>
     </div>

@@ -45,6 +45,8 @@ jobs:
         run: |
           curl --fail --silent http://127.0.0.1:3000/ | grep -q 'id="app"'
           curl --fail --silent http://127.0.0.1:3000/api/changes | grep -q '"reconciled":true'
+          curl --fail --silent http://127.0.0.1:3000/api/changes | grep -q '"win_chance":0'
+          curl --fail --silent -H 'Content-Type: text/csv' --data-binary @dataset/sales_pipeline.csv http://127.0.0.1:3000/api/datasets/inspect | grep -q '"draft"'
           curl --fail --silent http://127.0.0.1:3000/api/model | grep -q '"auc"'
       - if: failure()
         run: docker compose -f docker/docker-compose.yml logs

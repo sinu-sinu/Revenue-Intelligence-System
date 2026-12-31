@@ -4,13 +4,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from datetime import datetime
 
-from app.services.data_loader import data_loader
+from app.services.dataset_store import datasets
 
 router = APIRouter(prefix="/health", tags=["health"])
 
 
 class DataStatusResponse(BaseModel):
-    """State of the win model and its test deals."""
+    """State of the active dataset: its win model and test deals."""
     state: str
     message: str
     source: str
@@ -37,5 +37,5 @@ async def health_check():
         status="healthy",
         timestamp=datetime.now(),
         version="2.0.0",
-        win_model=DataStatusResponse(**vars(data_loader.status())),
+        win_model=DataStatusResponse(**vars(datasets.current().status())),
     )

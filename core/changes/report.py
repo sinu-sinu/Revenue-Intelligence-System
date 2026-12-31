@@ -60,6 +60,8 @@ class Deal:
     amount: Optional[Decimal]
     projected_close: Optional[date]
     outcome: str
+    # The whole row, for the win model. A change here is not a pipeline change.
+    facts: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -189,6 +191,7 @@ def parse_export(text: str) -> Export:
             amount=amount,
             projected_close=projected_close,
             outcome=outcome,
+            facts=row,
         )
 
     if len(as_of_values) > 1:

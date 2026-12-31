@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Reason } from '@/api/types'
-import { factValue } from '@/describe'
 
 const props = defineProps<{ reasons: Reason[]; onBand?: boolean }>()
 
@@ -25,7 +24,7 @@ const color = (value: number) =>
       <tr v-for="reason in reasons" :key="reason.feature">
         <th scope="row" class="py-1.5 pr-3 font-normal" :class="onBand && '!text-band-soft'">
           {{ reason.label }}
-          <span class="block truncate" :class="onBand ? 'text-band-text' : 'text-ink'">{{ factValue(reason.feature, reason.value) }}</span>
+          <span class="block truncate" :class="onBand ? 'text-band-text' : 'text-ink'">{{ reason.value }}</span>
         </th>
         <td class="relative" aria-hidden="true">
           <span class="absolute inset-y-0 left-1/2 w-px" :class="onBand ? 'bg-band-line' : 'bg-ink'" />

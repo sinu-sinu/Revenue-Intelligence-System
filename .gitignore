@@ -92,6 +92,7 @@ scripts/
 
 # Imported pipeline exports may hold customer data
 data/snapshots/
+data/datasets/
 
 # Large and rebuilt by the backtest. report.json records its hash
 experiments/backtest/predictions.csv

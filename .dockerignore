@@ -9,3 +9,4 @@ experiments
 plan
 # Imported exports must never be baked into an image
 data/snapshots
+data/datasets

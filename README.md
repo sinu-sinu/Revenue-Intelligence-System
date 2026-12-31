@@ -1,10 +1,11 @@
 # Revenue Intelligence System
 
-A sales app with three pages:
+An app for sales managers preparing for a weekly pipeline meeting. It answers two questions:
 
-- **Pipeline changes** compares two weekly exports from your CRM and shows which deals moved.
-- **Win chance** estimates how likely a deal is to close, and why.
-- **Model test** shows how often those estimates were right.
+- **What changed?** Compare two weekly exports from your CRM, see which open deals moved, and get a question for each deal's owner.
+- **Will this deal close?** See each open deal's win chance and the reasons behind it.
+
+The win chances come from a model that learns from closed deals. It starts with IBM's public sample, and you can [give it your own](#use-your-own-closed-deals).
 
 ![Pipeline changes](docs/screenshots/pipeline-changes.png)
 
@@ -33,9 +34,9 @@ Open http://localhost:3000. The API docs are at http://localhost:8000/docs.
 
 With Docker, run `docker compose -f docker/docker-compose.yml up --build` instead.
 
-## Pipeline changes
+## What changed
 
-The report shows deals that were pushed, pulled in, resized, won, lost or missing. The changes add up to the difference in pipeline, and each one comes with a question for the deal's owner. It starts with made-up sample exports.
+The report shows deals that were pushed, pulled in, resized, won, lost or missing. The changes add up to the difference in pipeline. It starts with made-up sample exports. Choose **How to read this page** for a short guide to the bars and dots.
 
 To compare your own:
 
@@ -49,11 +50,38 @@ Copies are kept in `data/snapshots/`, which Git and Docker images ignore. To rem
 
 ## Win chance
 
-Enter a deal's amount, product, region, sales channel, competitor and the client's past purchases. The chance updates as you type, and the page shows what raises or lowers it.
+Pick a deal on **What changed** and choose **Try changes to this deal**, or open **Win chance** and enter a deal yourself. The chance updates as you type.
 
 ![Win chance](docs/screenshots/win-chance.png)
 
-The estimates come from a LightGBM model. It learned from IBM's "Sales Win/Loss" sample, a file of about 78,000 closed deals. It was then tested on 19,458 of those deals that it had not seen:
+A chance of 24% means that of 100 deals like this one, about 24 would close. It says whether a deal may close, not when.
+
+**How accurate is this?** opens a page that compares the model's past estimates with what really happened.
+
+## Use your own closed deals
+
+1. Open **Learned from** at the top right and choose **Upload closed deals**.
+2. Pick a CSV from your CRM. Any column names work.
+3. Check the app's guesses: which column holds the result, what counts as won and lost, and which facts to learn from.
+4. Choose **Learn from these deals**. The app trains a model, tests it on deals it had not seen, and starts using it.
+
+![Match your columns](docs/screenshots/own-deals.png)
+
+The file needs at least 400 closed deals, with 100 or more won and 100 or more lost. A created date makes the test fairer, because the app can then test on the newest deals.
+
+The app protects you from results that look better than they are:
+
+- Columns that are usually filled in later, such as a loss reason or close date, start unticked.
+- If a fact almost gives the result away, the app stops and asks about it.
+- If the model does no better than a simple rule, the app says so and keeps the current one.
+
+To see win chances on **What changed**, your weekly exports need the same fact columns as your closed deals.
+
+Everything stays on your computer. After learning, the app deletes the uploaded file. It keeps the model and up to 2,000 test deals in `data/datasets/`, which Git and Docker images ignore. You can switch, rename or delete datasets on the same page.
+
+## The IBM sample
+
+IBM's "Sales Win/Loss" sample has about 78,000 closed deals. The LightGBM model was tested on 19,458 of them that it had not seen:
 
 | Method | Ranking score (AUC, higher is better) | Error (Brier, lower is better) | Won among its top tenth |
 |---|---:|---:|---:|
@@ -62,22 +90,21 @@ The estimates come from a LightGBM model. It learned from IBM's "Sales Win/Loss"
 | Win rate by past purchases | 0.65 | 0.167 | 76% |
 | Always guess the average | 0.50 | 0.199 | 27% |
 
-![Model test](docs/screenshots/model-test.png)
+![Accuracy](docs/screenshots/accuracy.png)
 
 Know its limits before you rely on it:
 
-- It learned from one company's deals. Another company needs its own closed deals to train on.
+- It learned from one company's deals. Use your own for real decisions.
 - It uses a deal's size range, not its exact amount. Outside the test deals, exact amounts won 37% of the time and round tens of thousands won 9%, probably because amounts were corrected after a win. With exact amounts the model scored 0.84, but it was probably reading part of the answer.
 - Past purchases matter most. If IBM updated that figure after deals closed, the row without it is the fairer result.
-- The data has no dates, so the model cannot say when a deal will close.
-- Predictions run low: they average 20%, while 27% of the test deals closed.
-- IBM's file does not say whether the deals are real, and no license was found for it. This repo includes 2,000 of its deals in `data/predictions/`, and the MIT license below does not cover them. Check this before any commercial use.
+- Its chances run low: they average 20%, while 27% of the test deals closed.
+- IBM's file does not say whether the deals are real, and no license was found for it. This repo includes 2,000 of its deals in `models/datasets/ibm/`, and the MIT license below does not cover them. Check this before any commercial use.
 
-To train it again, run `python -m models.training.train_win_model`. The script downloads the data to `data/raw/`, which Git ignores, and saves nothing unless the model has a lower error than both simple methods. XGBoost scored slightly lower in a comparison, and averaging LightGBM with XGBoost and CatBoost gained almost nothing.
+To rebuild it, run `python -m models.training.train_win_model`. The script downloads the data to `data/raw/`, which Git ignores. XGBoost scored slightly lower in a comparison, and averaging LightGBM with XGBoost and CatBoost gained almost nothing.
 
 ### Earlier experiments
 
-Before this model, the app showed scores from a formula with random noise on 2016–2017 sample deals. A [dated backtest](experiments/backtest/report.json) found that LightGBM could not beat simple baselines on that data. To repeat it, run `python -m models.evaluation.backtest`.
+Before the win model, the app showed scores from a formula with random noise on 2016–2017 sample deals. A [dated backtest](experiments/backtest/report.json) found that LightGBM could not beat simple baselines on that data. To repeat it, run `python -m models.evaluation.backtest`.
 
 The older scripts in `models/training/` (`train_pipeline`, `win_probability`, `time_to_close` and `tune_hyperparams`) leak future outcomes into their features. Their metrics are not valid.
 
@@ -108,8 +135,11 @@ CI runs both, then starts the containers and requests a report through Nginx.
 | `frontend/src/` | Vue 3 app |
 | `models/evaluation/backtest.py` | Dated backtest |
 | `models/win_model.py` | The win model: predictions and reasons |
-| `models/training/train_win_model.py` | Downloads the data, trains, tests and saves the model |
-| `app/services/` | Loads and checks the model and its test deals |
+| `models/training/deal_file.py` | Reads a CSV of closed deals and guesses its columns |
+| `models/training/dataset_trainer.py` | Trains and tests a model on any closed deals |
+| `models/training/train_win_model.py` | Downloads and rebuilds the IBM sample |
+| `models/datasets/ibm/` | The IBM sample's model and test deals |
+| `app/services/` | Stores and checks datasets, and scores weekly exports |
 | `dataset/` | Sample data |
 
 ## Author

@@ -1,42 +1,34 @@
 import { computed, reactive, watch } from 'vue'
-import { useRoute, useRouter, type LocationQueryValue } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { DealFilters } from '@/api/types'
 
-const defaults = (): DealFilters => ({
-  product: [], region: [], channel: [], min_chance: 0, max_chance: 100, sort_by: 'win_chance', sort_order: 'desc',
-})
+const defaults = (): DealFilters => ({ min_chance: 0, max_chance: 100, won: '', sort_by: 'win_chance', sort_order: 'desc' })
 
 /** Deal filters, kept in the address so a link or the back button restores them. */
 export function useFilterState() {
   const route = useRoute()
   const router = useRouter()
-  const many = (value: LocationQueryValue | LocationQueryValue[]) => [value].flat().filter((v): v is string => !!v)
 
-  const { product, region, channel, min_chance, max_chance, sort_by, sort_order } = route.query
+  const { min_chance, max_chance, won, sort_by, sort_order } = route.query
   const start = defaults()
   const filters = reactive<DealFilters>({
-    product: many(product),
-    region: many(region),
-    channel: many(channel),
     min_chance: Number(min_chance) || start.min_chance,
     max_chance: Number(max_chance) || start.max_chance,
-    sort_by: many(sort_by)[0] ?? start.sort_by,
+    won: won === 'true' || won === 'false' ? won : '',
+    sort_by: typeof sort_by === 'string' ? sort_by : start.sort_by,
     sort_order: sort_order === 'asc' ? 'asc' : 'desc',
   })
 
   watch(filters, (now) => {
     const query = Object.fromEntries(
       Object.entries(now)
-        .filter(([key, value]) => String(value) !== String(defaults()[key as keyof DealFilters]))
-        .map(([key, value]) => [key, Array.isArray(value) ? value : String(value)]),
+        .filter(([key, value]) => value !== start[key as keyof DealFilters])
+        .map(([key, value]) => [key, String(value)]),
     )
     router.replace({ query })
   })
 
-  const isFiltered = computed(() => {
-    const { sort_by: _by, sort_order: _order, ...narrowing } = filters
-    return Object.entries(narrowing).some(([key, value]) => String(value) !== String(start[key as keyof DealFilters]))
-  })
+  const isFiltered = computed(() => filters.min_chance !== 0 || filters.max_chance !== 100 || filters.won !== '')
   const reset = () => Object.assign(filters, defaults())
 
   return { filters, isFiltered, reset }

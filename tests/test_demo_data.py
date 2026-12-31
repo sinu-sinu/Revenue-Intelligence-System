@@ -1,38 +1,32 @@
-import json
 import shutil
 
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 
-from api.main import app
-from api.routes import deals, health, model
 from app.services.data_loader import DataLoader
-from models.win_model import ARTIFACTS
-
-SOURCE = "data/predictions/latest_predictions.csv"
-METADATA = "data/predictions/predictions_metadata.json"
-
-
-def write(folder, frame, **metadata):
-    path = folder / "latest_predictions.csv"
-    frame.to_csv(path, index=False)
-    details = json.loads(open(METADATA).read()) | {"n_predictions": len(frame)} | metadata
-    (folder / "predictions_metadata.json").write_text(json.dumps(details))
-    return DataLoader(str(path))
+from app.services.dataset_store import DatasetStore
+from models.training.train_win_model import FOLDER
 
 
 @pytest.fixture
-def frame():
-    return pd.read_csv(SOURCE, keep_default_na=False).head(5)
+def folder(tmp_path):
+    shutil.copytree(FOLDER, tmp_path / "ds")
+    return tmp_path / "ds"
 
 
-def test_states(tmp_path, frame):
-    assert write(tmp_path, frame).status().state == "ok"
-    assert write(tmp_path, frame.head(0)).status().state == "empty"
-    assert DataLoader(str(tmp_path / "nowhere.csv")).status().state == "missing"
-    no_model = DataLoader(SOURCE, artifacts=str(tmp_path)).status()
-    assert no_model.state == "missing" and "train_win_model" in no_model.message
+def change(folder, edit):
+    frame = pd.read_csv(folder / "deals.csv", keep_default_na=False).head(5)
+    edit(frame).to_csv(folder / "deals.csv", index=False)
+    return DataLoader(folder).status()
+
+
+def test_states(folder, tmp_path):
+    assert DataLoader(FOLDER).status().state == "ok"
+    assert change(folder, lambda f: f.head(0)).state == "empty"
+    (folder / "model.txt").unlink()
+    status = DataLoader(folder).status()
+    assert status.state == "missing" and "model.txt" in status.message
+    assert DataLoader(tmp_path / "nowhere").status().state == "missing"
 
 
 @pytest.mark.parametrize(
@@ -41,45 +35,39 @@ def test_states(tmp_path, frame):
         (lambda f: f.drop(columns="region"), "missing columns region"),
         (lambda f: pd.concat([f, f]), "repeated"),
         (lambda f: f.assign(win_chance=1.4), "outside 0 to 1"),
-        (lambda f: f.assign(amount="n/a"), "amount"),
+        (lambda f: f.assign(amount="lots"), "amount"),
         (lambda f: f.assign(won="maybe"), "won has values"),
+        (lambda f: f.assign(win_chance=0.5), "different model"),
     ],
 )
-def test_malformed(tmp_path, frame, damage, reason):
-    status = write(tmp_path, damage(frame)).status()
+def test_malformed(folder, damage, reason):
+    status = change(folder, damage)
     assert status.state == "malformed"
     assert reason in status.message
 
 
-def test_metadata_must_match(tmp_path, frame):
-    assert write(tmp_path, frame, n_predictions=99).status().state == "malformed"
-    other = write(tmp_path, frame, generated_at="2020-01-01T00:00:00").status()
-    assert other.state == "malformed" and "different model" in other.message
+def test_damaged_model_is_reported(folder):
+    (folder / "model.json").write_text("{")
+    assert DataLoader(folder).status().state == "malformed"
 
 
-def test_damaged_model_is_reported(tmp_path):
-    shutil.copytree(ARTIFACTS, tmp_path / "a")
-    (tmp_path / "a" / "win_model.json").write_text("{")
-    assert DataLoader(SOURCE, artifacts=str(tmp_path / "a")).status().state == "malformed"
+def test_missing_data_is_not_an_empty_pipeline(client, tmp_path, monkeypatch):
+    import api.routes as routes
 
-
-def serve(monkeypatch, loader):
-    for module in (deals, health, model):
-        monkeypatch.setattr(module, "data_loader", loader)
-    return TestClient(app)
-
-
-def test_missing_data_is_not_an_empty_pipeline(tmp_path, frame, monkeypatch):
-    client = serve(monkeypatch, DataLoader(str(tmp_path / "nowhere.csv")))
+    broken = DatasetStore(tmp_path / "none", tmp_path / "nowhere")
+    for module in (routes.changes, routes.deals, routes.health, routes.model):
+        monkeypatch.setattr(module, "datasets", broken)
     assert client.get("/api/health").json()["win_model"]["state"] == "missing"
-    for path in ("/api/deals", "/api/model", "/api/model/options"):
+    for path in ("/api/deals", "/api/model"):
         response = client.get(path)
         assert response.status_code == 503
-        assert "was not found" in response.json()["detail"]
+        assert "train_win_model" in response.json()["detail"]
+    # The weekly report still works, and says why it has no chances.
+    usd = client.get("/api/changes").json()["currencies"][-1]
+    assert usd["changes"] and "was not found" in usd["no_chances"]
 
 
-def test_pages_cover_every_deal_once():
-    client = TestClient(app)
+def test_pages_cover_every_deal_once(client):
     seen, offset = [], 0
     while True:
         page = client.get(
@@ -92,16 +80,11 @@ def test_pages_cover_every_deal_once():
     assert len(seen) == len(set(seen)) == page["total"] == 2000
 
 
-def test_filters_and_totals():
-    client = TestClient(app)
+def test_filters_and_totals(client):
     everything = client.get("/api/deals").json()
-    page = client.get(
-        "/api/deals",
-        params={"region": ["Midwest", "Pacific"], "min_chance": 50, "limit": 500},
-    ).json()
+    page = client.get("/api/deals", params={"won": False, "min_chance": 50, "limit": 500}).json()
     assert 0 < page["total"] == len(page["deals"]) < everything["total"]
-    assert {d["region"] for d in page["deals"]} == {"Midwest", "Pacific"}
     assert min(d["win_chance"] for d in page["deals"]) >= 0.5
-    assert page["actual_wins"] == sum(d["won"] for d in page["deals"])
+    assert page["actual_wins"] == 0 and not any(d["won"] for d in page["deals"])
     assert client.get("/api/deals", params={"sort_by": "nope"}).status_code == 422
     assert client.get("/api/deals/nope").status_code == 404

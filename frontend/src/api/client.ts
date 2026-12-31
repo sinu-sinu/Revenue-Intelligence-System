@@ -2,12 +2,15 @@ import axios from 'axios'
 import type {
   ChangeReport,
   ChangesRequest,
+  Dataset,
   DealDetail,
-  DealFacts,
   DealFilters,
   DealListResponse,
+  Facts,
   Health,
-  ModelOptions,
+  Inspection,
+  LearnRequest,
+  LearnResult,
   ModelReport,
   Prediction,
   Snapshot,
@@ -23,13 +26,13 @@ const api = axios.create({
 
 // Win model API
 export async function getDeals(filters: DealFilters & { limit: number; offset: number }): Promise<DealListResponse> {
-  // Repeated keys (region=A&region=B), which is how the API reads a list.
-  const { data } = await api.get<DealListResponse>('/deals', { params: filters, paramsSerializer: { indexes: null } })
+  const params = { ...filters, won: filters.won || undefined }
+  const { data } = await api.get<DealListResponse>('/deals', { params })
   return data
 }
 
 export async function getDeal(id: string): Promise<DealDetail> {
-  const { data } = await api.get<DealDetail>(`/deals/${id}`)
+  const { data } = await api.get<DealDetail>(`/deals/${encodeURIComponent(id)}`)
   return data
 }
 
@@ -38,13 +41,43 @@ export async function getModel(): Promise<ModelReport> {
   return data
 }
 
-export async function getModelOptions(): Promise<ModelOptions> {
-  const { data } = await api.get<ModelOptions>('/model/options')
+export async function predict(facts: Facts): Promise<Prediction> {
+  const { data } = await api.post<Prediction>('/model/predict', { facts })
   return data
 }
 
-export async function predict(deal: DealFacts): Promise<Prediction> {
-  const { data } = await api.post<Prediction>('/model/predict', deal)
+// Datasets API
+export async function getDatasets(): Promise<Dataset[]> {
+  const { data } = await api.get<Dataset[]>('/datasets')
+  return data
+}
+
+export async function inspectFile(file: File): Promise<Inspection> {
+  const { data } = await api.post<Inspection>('/datasets/inspect', file, { headers: { 'Content-Type': 'text/csv' } })
+  return data
+}
+
+export async function learn(request: LearnRequest): Promise<LearnResult> {
+  const { data } = await api.post<LearnResult>('/datasets', request)
+  return data
+}
+
+export async function discardUpload(): Promise<void> {
+  await api.delete('/datasets/draft')
+}
+
+export async function activateDataset(id: string): Promise<Dataset[]> {
+  const { data } = await api.put<Dataset[]>('/datasets/active', { id })
+  return data
+}
+
+export async function renameDataset(id: string, name: string): Promise<Dataset[]> {
+  const { data } = await api.patch<Dataset[]>(`/datasets/${id}`, { name })
+  return data
+}
+
+export async function deleteDataset(id: string): Promise<Dataset[]> {
+  const { data } = await api.delete<Dataset[]>(`/datasets/${id}`)
   return data
 }
 

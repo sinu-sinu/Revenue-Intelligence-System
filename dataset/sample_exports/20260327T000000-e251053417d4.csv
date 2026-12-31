@@ -1,0 +1,38 @@
+opportunity_id,as_of,account,owner,stage,currency,amount,projected_close,outcome,product,region,channel,competitor,past_purchases
+OPP-1001,2026-03-27,Alder Freight,Tom Okafor,Negotiation,USD,40000,2026-04-12,open,Motorcycle Parts,Mid-Atlantic,Field Sales,Unknown,Lowest band
+OPP-1002,2026-03-27,Bramble Foods,Lena Fischer,Proposal,USD,17500,2026-03-30,open,Tires & Wheels,Midwest,Reseller,Known,None
+OPP-1003,2026-03-27,Calder Optics,Marcus Bell,Negotiation,USD,58000,2026-05-15,open,Replacement Parts,Pacific,Reseller,Unknown,None
+OPP-1004,2026-03-27,Dunmore Paper,Sofia Reyes,Closed won,USD,18000,2026-03-24,won,Replacement Parts,Southeast,Field Sales,Known,Second band
+OPP-1005,2026-03-27,Eastgate Clinics,Priya Nair,Negotiation,USD,33000,2026-03-31,open,Tires & Wheels,Northeast,Telesales,Unknown,None
+OPP-1006,2026-03-27,Fenwick Tooling,Tom Okafor,Negotiation,EUR,14000,2026-04-23,open,Batteries & Accessories,Mid-Atlantic,Reseller,Unknown,None
+OPP-1007,2026-03-27,Garnet Hotels,Lena Fischer,Closed lost,USD,22000,2026-03-27,lost,Garage & Car Care,Midwest,Field Sales,Unknown,None
+OPP-1009,2026-03-27,Inverness Marine,Sofia Reyes,Discovery,USD,12500,,open,Motorcycle Parts,Southeast,Field Sales,Unknown,None
+OPP-1010,2026-03-27,Juniper Textiles,Priya Nair,Negotiation,USD,29000,2026-03-31,open,Exterior Accessories,Northeast,Field Sales,Known,None
+OPP-1011,2026-03-27,Kestrel Aviation Services and Ground Handling,Tom Okafor,Evaluation,USD,88000,2026-05-29,open,Replacement Parts,Mid-Atlantic,Field Sales,Known,None
+OPP-1012,2026-03-27,Larkspur Schools,Lena Fischer,Proposal,EUR,41000,2026-03-31,open,Shelters & RV,Midwest,Field Sales,None,Lowest band
+OPP-1013,2026-03-27,Merrow Energy,Marcus Bell,Discovery,USD,,2026-03-31,open,Exterior Accessories,Pacific,Field Sales,Known,None
+OPP-1014,2026-03-27,Northfield Dairy,Sofia Reyes,Closed won,USD,15000,2026-03-23,won,Performance Parts,Southeast,Field Sales,None,None
+OPP-1015,2026-03-27,Orchard Lane Press,Priya Nair,Discovery,USD,21000,,open,Tires & Wheels,Northeast,Reseller,None,Third band
+OPP-1016,2026-03-27,Pellham Glass,Tom Okafor,Evaluation,USD,53000,2026-05-12,open,Batteries & Accessories,Mid-Atlantic,Field Sales,Unknown,None
+OPP-1017,2026-03-27,Quarry Road Builders,Lena Fischer,Discovery,USD,78000,2026-03-11,open,Batteries & Accessories,Midwest,Reseller,None,Lowest band
+OPP-1018,2026-03-27,Redcliff Water,Marcus Bell,Negotiation,EUR,47000,2026-04-30,open,Batteries & Accessories,Pacific,Reseller,None,None
+OPP-1019,2026-03-27,Saltmarsh Cable,Sofia Reyes,Negotiation,USD,46000,2026-05-25,open,Motorcycle Parts,Southeast,Field Sales,Unknown,None
+OPP-1020,2026-03-27,Thornbury Labs,Priya Nair,Negotiation,USD,52000,2026-04-27,open,Garage & Car Care,Northeast,Field Sales,Unknown,None
+OPP-1021,2026-03-27,Underhill Farms,Tom Okafor,Evaluation,USD,29000,2026-04-06,open,Tires & Wheels,Mid-Atlantic,Reseller,None,None
+OPP-1022,2026-03-27,Vesper Lighting,Lena Fischer,Evaluation,USD,16000,2026-05-27,open,Motorcycle Parts,Midwest,Other,None,Highest band
+OPP-1023,2026-03-27,Wexcombe Rail,Marcus Bell,Proposal,USD,73000,2026-05-11,open,Garage & Car Care,Pacific,Reseller,Unknown,None
+OPP-1024,2026-03-27,Yarrow Insurance,Sofia Reyes,Proposal,EUR,63000,2026-05-01,open,Shelters & RV,Southeast,Field Sales,None,None
+OPP-1025,2026-03-27,Zennor Pumps,Priya Nair,Discovery,USD,21000,2026-04-04,open,Garage & Car Care,Northeast,Reseller,Known,None
+OPP-1026,2026-03-27,Ashby Cold Storage,Tom Okafor,Negotiation,USD,27000,2026-05-03,open,Shelters & RV,Mid-Atlantic,Telesales,Unknown,None
+OPP-1027,2026-03-27,Birchwood Dental,Lena Fischer,Evaluation,USD,68000,2026-04-11,open,Exterior Accessories,Midwest,Field Sales,None,None
+OPP-1028,2026-03-27,Copperline Signals,Marcus Bell,Discovery,USD,15000,2026-04-21,open,Tires & Wheels,Pacific,Field Sales,Unknown,Second band
+OPP-1029,2026-03-27,Dovecote Interiors,Sofia Reyes,Proposal,USD,49000,2026-05-09,open,Replacement Parts,Southeast,Reseller,Unknown,None
+OPP-1030,2026-03-27,Elmstead Packaging,Priya Nair,Proposal,EUR,82000,2026-05-26,open,Performance Parts,Northeast,Other,None,None
+OPP-1031,2026-03-27,Foxglove Pharmacy,Tom Okafor,Negotiation,USD,14000,2026-05-01,open,Performance Parts,Mid-Atlantic,Reseller,Unknown,Second band
+OPP-1032,2026-03-27,Greywater Systems,Lena Fischer,Proposal,USD,66000,2026-03-10,open,Exterior Accessories,Midwest,Reseller,None,None
+OPP-1033,2026-03-27,Hollin Bank,Marcus Bell,Discovery,USD,13000,2026-05-27,open,Batteries & Accessories,Pacific,Field Sales,Known,None
+OPP-1034,2026-03-27,Ironbridge Steel,Sofia Reyes,Proposal,USD,88000,2026-05-31,open,Garage & Car Care,Southeast,Field Sales,Unknown,None
+OPP-1035,2026-03-27,Kingsmere Tyres,Priya Nair,Negotiation,USD,42000,2026-05-11,open,Batteries & Accessories,Northeast,Reseller,None,None
+OPP-1036,2026-03-27,Lowther Travel,Tom Okafor,Negotiation,EUR,50000,2026-05-29,open,Garage & Car Care,Mid-Atlantic,Field Sales,Unknown,Highest band
+OPP-1037,2026-03-27,Marlow Ceramics,Lena Fischer,Proposal,USD,24000,2026-03-31,open,Tires & Wheels,Midwest,Field Sales,Unknown,None
+OPP-1038,2026-03-27,Nettle Creek Brewing,Tom Okafor,Discovery,USD,9500,2026-05-08,open,Garage & Car Care,Mid-Atlantic,Field Sales,None,None

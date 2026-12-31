@@ -19,11 +19,11 @@ Updated 31 December 2026, after the win model was added. The sections below this
 | Duplicate scoring code | Removed on the owner's decision, without a parity test. Nothing used `RiskCalculator` or `RiskScorer`. The demo generator in `models/inference/predict.py` keeps its own rules. |
 | 2 Dated label and backtest | Built on the sample data. Features use only events dated before each cutoff. |
 | 2 Compare baselines | Done where data exists. LightGBM had a worse Brier score than the best simple baseline in both held-out quarters, so it was not used. There is no stage history, CRM probability or manager forecast to compare with. A LightGBM model trained later on IBM's Sales Win/Loss sample does beat simple baselines and replaced the simulated scores and forecast. That data has no dates, so this comparison still needs a customer's history. |
-| 2 Versioned model bundle | Partly built. The win model is saved with its settings, data source and test results, and the app checks that its scores match the model. It is trained on IBM's sample, not on customer data. |
+| 2 Versioned model bundle | Partly built. Each dataset is saved with its model, settings and test results, and the app checks that its scores match the model. It starts with IBM's sample. A company can upload its own closed deals, but no real company has tried it yet. |
 | 3 Change report | Built and tested on fictional exports. No real export has been tried. |
 | 3 Review list | Built, with a yes or no answer per deal and a largest-deal list to compare against. The target of 7 in 10 needs four real weekly reviews. |
 | 3 Remove a commitment and compare to goal | Not started. It depends on pilot evidence. |
-| 4 Review screen | Built. Checked in a browser on desktop, at phone width and at the layout size of 200% zoom. The test with five managers has not happened. |
+| 4 Review screen | Built, and now shows each open deal's win chance and its reasons. Checked in a browser on desktop, at phone width and at the layout size of 200% zoom. The test with five managers has not happened. |
 | 5 Login, isolation, retention, monitoring | Not started. Required before any real customer data. |
 
 **Next step** — Get two consecutive anonymized exports from a willing team and walk through the report with their manager. The decision gate at the end of this plan still applies.

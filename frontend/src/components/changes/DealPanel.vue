@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import Reasons from '@/components/model/Reasons.vue'
 import type { ChangeReport, DealChange, DealSide } from '@/api/types'
-import { day, money, shortDay, signedMoney } from '@/format'
+import { day, money, percent, shortDay, signedMoney } from '@/format'
 import { periodName } from '@/periods'
 
 const props = defineProps<{ row: DealChange; report: ChangeReport; currency: string; saving: boolean }>()
@@ -23,6 +25,15 @@ const facts = computed(() => {
     return { name, was, now, changed: was !== now }
   })
 })
+const isOpen = computed(() => props.row.after?.outcome === 'open')
+const noChance = computed(() => props.row.no_chance ?? props.report.currencies.find((c) => c.currency === props.row.after?.currency)?.no_chances)
+const tryIt = computed(() => ({
+  path: '/deals',
+  query: {
+    _deal: props.row.account || props.row.opportunity_id,
+    ...Object.fromEntries(Object.entries(props.row.facts).filter(([, v]) => v !== null).map(([k, v]) => [k, String(v)])),
+  },
+}))
 const answer = computed(() => props.report.verdicts[props.row.opportunity_id])
 const name = computed(() =>
   periodName({ start: props.report.period_start, end: props.report.period_end }),
@@ -59,7 +70,17 @@ const name = computed(() =>
       {{ row.period_effect ? `${signedMoney(row.period_effect, currency)} for ${name}` : `No effect on the ${name} total` }}
     </p>
 
-    <div class="mt-5 flex flex-wrap items-center gap-2" role="group" :aria-label="`Was ${row.account || row.opportunity_id} worth discussing?`">
+    <section v-if="isOpen" class="mt-6">
+      <h4 class="font-semibold">{{ row.win_chance === null ? 'Win chance' : `Win chance ${percent(row.win_chance)}` }}</h4>
+      <template v-if="row.win_chance !== null">
+        <p class="mb-1 text-sm text-ink-soft">What moves it most, in percentage points</p>
+        <Reasons :reasons="row.reasons.slice(0, 3)" />
+        <RouterLink :to="tryIt" class="link mt-2 inline-block text-sm">Try changes to this deal</RouterLink>
+      </template>
+      <p v-else-if="noChance" class="text-sm text-ink-soft">{{ noChance }}</p>
+    </section>
+
+    <div class="mt-6 flex flex-wrap items-center gap-2" role="group" :aria-label="`Was ${row.account || row.opportunity_id} worth discussing?`">
       <span class="mr-1 text-sm">Worth discussing?</span>
       <button
         v-for="worth in [true, false]"

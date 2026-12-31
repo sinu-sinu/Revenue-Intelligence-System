@@ -14,7 +14,7 @@ const { data: deal, error } = useDeal(computed(() => route.params.id as string))
 // Set when the reader came from the list, so its filters survive the trip back.
 const back = computed(() => {
   const previous = window.history.state?.back
-  return typeof previous === 'string' && previous.startsWith('/deals?') ? previous : '/deals'
+  return typeof previous === 'string' && previous.startsWith('/accuracy?') ? previous : '/accuracy'
 })
 </script>
 
@@ -25,10 +25,9 @@ const back = computed(() => {
     </template>
     <p v-if="deal" class="mt-3 max-w-prose text-band-soft">
       Deal {{ deal.opportunity_id }} was not used in training. One deal cannot show whether the model is right.
-      <RouterLink to="/model" class="underline underline-offset-2 hover:text-band-text">See all test results</RouterLink>
     </p>
     <RouterLink :to="back" class="mt-5 inline-flex items-center gap-1.5 text-sm text-band-soft hover:text-band-text">
-      <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />All test deals
+      <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />All past deals
     </RouterLink>
   </PageBand>
   <div class="mx-auto max-w-page px-2 pb-16 pt-6 sm:px-8">

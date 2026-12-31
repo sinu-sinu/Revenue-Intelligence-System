@@ -1,4 +1,4 @@
-import type { DealChange, Reason } from '@/api/types'
+import type { DealChange } from '@/api/types'
 import { money, shortDay } from '@/format'
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
@@ -42,12 +42,4 @@ export function closeDates({ before, after }: DealChange): string {
   const to = after ? after.projected_close : from
   if (!before || from === to) return to ? `Due ${shortDay(to)}` : 'No close date'
   return `${from ? shortDay(from) : 'No date'} to ${to ? shortDay(to) : 'no date'}`
-}
-
-/** Purchases in the past two years. The source data gives bands without their limits. */
-export const historyBands = ['None', 'Lowest band', 'Second band', 'Third band', 'Highest band']
-
-export function factValue(feature: Reason['feature'], value: string | number): string {
-  if (feature === 'client_history_band') return historyBands[Number(value)]
-  return String(value)
 }

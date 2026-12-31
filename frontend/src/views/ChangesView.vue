@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ArrowUpTrayIcon, XMarkIcon } from '@heroicons/vue/20/solid'
 import ChangeTable from '@/components/changes/ChangeTable.vue'
 import DealPanel from '@/components/changes/DealPanel.vue'
@@ -9,7 +10,7 @@ import PageBand from '@/components/layout/PageBand.vue'
 import { useChanges, useImport, useSnapshots, useVerdict } from '@/composables/useChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { categoryLabels, type ChangeCategory, type ChangeReport, type ChangesRequest } from '@/api/types'
-import { day, errorText, money } from '@/format'
+import { day, errorText, money, shortDay } from '@/format'
 import { periodName, suggestedPeriods } from '@/periods'
 
 type List = 'review' | 'changes' | 'largest'
@@ -89,6 +90,15 @@ const lists = computed(() => [
   { key: 'changes' as const, label: 'All changes', count: current.value!.changes.length },
   { key: 'largest' as const, label: 'Largest open deals', count: current.value!.largest.length },
 ])
+const heading = computed(() => {
+  if (category.value) return { title: categoryLabels[category.value], text: 'Every deal behind that bar.' }
+  const pick = 'Pick a deal to see what to ask its owner.'
+  return {
+    review: { title: 'Talk about these first', text: `The changes that matter most to ${periodName(period.value!)}. ${pick}` },
+    changes: { title: 'Everything that changed', text: `Biggest effect first. ${pick}` },
+    largest: { title: 'Largest open deals', text: 'Whether or not anything changed.' },
+  }[list.value]
+})
 const owners = computed(() =>
   [...new Set([...(current.value?.changes ?? []), ...(current.value?.largest ?? [])].map((c) => c.owner).filter(Boolean))].sort(),
 )
@@ -163,17 +173,17 @@ async function onFiles(event: Event) {
   <PageBand>
     <template #title>
       <template v-if="report && current && canCompare && !problem">{{ headline }}</template>
-      <template v-else>Pipeline changes</template>
+      <template v-else>What changed</template>
     </template>
 
     <p v-if="report && current && canCompare && !problem" class="mt-3 max-w-prose text-band-soft">
       <template v-if="current.opening === current.closing">
-        Open deals due in the period total {{ money(current.closing, current.currency) }} in both exports,
+        The open deals due in {{ periodName(period!) }} were worth {{ money(current.closing, current.currency) }} on both
         {{ day(report.earlier.as_of) }} and {{ day(report.later.as_of) }}.
       </template>
       <template v-else>
-      Open deals due in the period went from {{ money(current.opening, current.currency) }} to
-      {{ money(current.closing, current.currency) }} between {{ day(report.earlier.as_of) }} and {{ day(report.later.as_of) }}.
+        The open deals due in {{ periodName(period!) }} were worth {{ money(current.opening, current.currency) }} on
+        {{ day(report.earlier.as_of) }}, and {{ money(current.closing, current.currency) }} on {{ day(report.later.as_of) }}.
       </template>
     </p>
 
@@ -235,6 +245,16 @@ async function onFiles(event: Event) {
       </Notice>
     </div>
 
+    <details v-if="report && current && canCompare && !problem" class="mt-6 max-w-prose text-sm">
+      <summary class="w-fit cursor-pointer underline underline-offset-2">How to read this page</summary>
+      <ul class="mt-3 space-y-2 text-band-soft">
+        <li>The bars explain the change, from the total on {{ shortDay(report.earlier.as_of) }} at the top to the total on {{ shortDay(report.later.as_of) }} at the bottom. Blue adds money and rust takes it away. Won deals are pale, because leaving the list that way is good.</li>
+        <li>Choose a bar to list its deals. Choose a deal to see what to ask its owner.</li>
+        <li>On a deal’s date line, the hollow dot is the old close date and the solid dot is the new one. Past the vertical line, the deal no longer counts for {{ periodName(period!) }}.</li>
+        <li>Win chance is the model’s estimate that the deal will close at all, not that it will close on time.</li>
+      </ul>
+    </details>
+
     <template v-if="report && current && canCompare && !problem" #aside>
       <Waterfall v-model="category" :report="current" :from="report.earlier.as_of" :to="report.later.as_of" :aria-busy="isFetching" />
       <Notice v-if="!current.reconciled" role="alert" class="mt-4 font-semibold">
@@ -257,7 +277,13 @@ async function onFiles(event: Event) {
     <p v-else-if="!report" class="mt-6 px-2 text-ink-soft">Loading changes</p>
 
     <section v-if="report && current && canCompare && !problem" class="mt-6" aria-labelledby="deals">
-      <h2 id="deals" class="sr-only">Deals</h2>
+      <div class="mb-3 px-2 sm:px-0">
+        <h2 id="deals">{{ heading.title }}</h2>
+        <p class="text-ink-soft">{{ heading.text }}</p>
+        <Notice v-if="current.no_chances" class="mt-2 max-w-prose">
+          {{ current.no_chances }} <RouterLink to="/data" class="link">See the data</RouterLink>
+        </Notice>
+      </div>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3 px-2 sm:px-0">
         <div class="flex flex-wrap gap-2" role="group" aria-label="Deal list">
           <button

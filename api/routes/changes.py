@@ -6,9 +6,12 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from api.schemas.deal import Reason
+from app.services.dataset_store import datasets
+from app.services.deal_scores import Score, score
 from core.changes.report import (
     DealChange,
     ExportError,
@@ -62,6 +65,10 @@ class Change(BaseModel):
     after: Optional[Side]
     evidence: list[str]
     question: Optional[str]
+    win_chance: Optional[float] = Field(None, description="Only for deals still open")
+    reasons: list[Reason] = []
+    facts: dict[str, str | float | None] = Field({}, description="What the win model read")
+    no_chance: Optional[str] = Field(None, description="Why an open deal has no win chance")
 
 
 class BridgeRow(BaseModel):
@@ -82,6 +89,7 @@ class CurrencyChanges(BaseModel):
     largest: list[Change]
     changes: list[Change]
     data_gaps: dict[str, int]
+    no_chances: Optional[str] = Field(None, description="Why none of these deals has one")
 
 
 class ChangeReport(BaseModel):
@@ -115,7 +123,8 @@ def _side(deal) -> Optional[Side]:
     )
 
 
-def _change(change: DealChange) -> Change:
+def _change(change: DealChange, scores: dict[str, Score]) -> Change:
+    scored = scores.get(change.deal.opportunity_id, Score())
     return Change(
         opportunity_id=change.deal.opportunity_id,
         account=change.deal.account,
@@ -126,6 +135,10 @@ def _change(change: DealChange) -> Change:
         after=_side(change.after),
         evidence=change.evidence,
         question=change.question,
+        win_chance=scored.chance,
+        reasons=scored.reasons,
+        facts=scored.facts,
+        no_chance=scored.problem,
     )
 
 
@@ -194,6 +207,7 @@ def get_changes(
     except ValueError as error:
         raise HTTPException(422, str(error))
 
+    scores, no_chances = score(datasets.current(), after)
     return ChangeReport(
         earlier=_snapshot(snapshots[earlier]),
         later=_snapshot(snapshots[later]),
@@ -206,10 +220,11 @@ def get_changes(
                 closing=r.closing,
                 reconciled=r.unreconciled == 0,
                 bridge=[BridgeRow(**row) for row in r.bridge],
-                review=[_change(c) for c in r.review],
-                largest=[_change(c) for c in r.largest],
-                changes=[_change(c) for c in r.changes],
+                review=[_change(c, scores) for c in r.review],
+                largest=[_change(c, scores) for c in r.largest],
+                changes=[_change(c, scores) for c in r.changes],
                 data_gaps=r.data_gaps,
+                no_chances=no_chances.get(r.currency),
             )
             for r in reports
         ],

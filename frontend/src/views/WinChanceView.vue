@@ -1,122 +1,116 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
-import MultiSelect from '@/components/common/MultiSelect.vue'
-import Pager from '@/components/common/Pager.vue'
-import RangeSlider from '@/components/common/RangeSlider.vue'
-import DealList from '@/components/deals/DealList.vue'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import Notice from '@/components/layout/Notice.vue'
 import PageBand from '@/components/layout/PageBand.vue'
 import Reasons from '@/components/model/Reasons.vue'
-import { useDeals, useModelOptions, usePrediction } from '@/composables/useDeals'
-import { useFilterState } from '@/composables/useFilterState'
-import type { DealFacts } from '@/api/types'
-import { historyBands } from '@/describe'
+import { useModel, usePrediction } from '@/composables/useDeals'
+import type { Facts, ModelField } from '@/api/types'
 import { count, errorText, percent } from '@/format'
 
-const { data: options, error: optionsError } = useModelOptions()
+const route = useRoute()
+const { data: report, error } = useModel()
 
-// The deal being tried out
-const deal = reactive({
-  amount: 25000 as number | '',
-  product: 'Exterior Accessories',
-  region: 'Midwest',
-  channel: 'Reseller',
-  competitor: 'Unknown',
-  client_history_band: 0,
-})
-const amountOk = computed(() => typeof deal.amount === 'number' && deal.amount >= 0 && deal.amount <= 1e12)
-const asked = ref<DealFacts | null>({ ...deal } as DealFacts)
+// Starts with an example near the average, or with the one this page was opened for.
+const deal = ref<Facts>({})
+const untouched = ref(true)
+const name = computed(() => (typeof route.query._deal === 'string' ? route.query._deal : ''))
+watch([() => report.value?.id, () => route.query], () => {
+  if (!report.value || route.path !== '/deals') return
+  deal.value = Object.fromEntries(report.value.fields.map((f) => {
+    const given = route.query[f.key]
+    if (typeof given === 'string') return [f.key, f.type === 'number' ? Number(given) : known(f, given)]
+    return [f.key, name.value && f.blanks ? null : report.value!.example[f.key]]
+  }))
+  untouched.value = !name.value
+}, { immediate: true })
+
+/** The model matches choices without case, so the menu should too. */
+function known(field: ModelField, value: string) {
+  return field.choices.find((c) => c.toLowerCase() === value.trim().toLowerCase()) ?? value
+}
+function choices(field: ModelField) {
+  const now = deal.value[field.key]
+  return typeof now === 'string' && now && !field.choices.includes(now) ? [now, ...field.choices] : field.choices
+}
+function valid(field: ModelField) {
+  const value = deal.value[field.key]
+  if (field.type === 'choice') return true
+  if (value === '' || value === null) return field.blanks
+  return typeof value === 'number' && Number.isFinite(value) && (field.key !== 'amount' || value >= 0)
+}
+const complete = computed(() => !!report.value && report.value.fields.every((f) => f.key in deal.value && valid(f)))
+
+const asked = ref<Facts | null>(null)
 let timer: ReturnType<typeof setTimeout>
 watch(deal, () => {
   clearTimeout(timer)
-  timer = setTimeout(() => { if (amountOk.value) asked.value = { ...deal } as DealFacts }, 200)
-})
+  timer = setTimeout(() => {
+    if (complete.value) asked.value = Object.fromEntries(Object.entries(deal.value).map(([k, v]) => [k, v === '' ? null : v]))
+  }, asked.value ? 200 : 0)
+}, { deep: true, immediate: true })
 const { data: prediction, error: predictionError } = usePrediction(asked)
-const versusAverage = computed(() => {
-  const { win_chance: chance, average } = prediction.value!
-  const ratio = chance / average
-  if (ratio > 0.9 && ratio < 1.1) return 'about the same as the average test deal'
-  return `${chance > average ? 'above' : 'below'} the ${percent(average)} average for test deals`
+
+const inHundred = computed(() => {
+  const wins = Math.round(prediction.value!.win_chance * 100)
+  return `Of 100 deals like this, about ${wins} would close. The average is ${Math.round(prediction.value!.average * 100)}.`
 })
-const selects = [
-  { key: 'product', label: 'Product' },
-  { key: 'region', label: 'Region' },
-  { key: 'channel', label: 'Sales channel' },
-  { key: 'competitor', label: 'Competitor' },
-] as const
-
-// The test deals below
-const PAGE_SIZE = 25
-const { filters, isFiltered, reset } = useFilterState()
-const offset = ref(0)
-watch(filters, () => { offset.value = 0 }, { flush: 'sync' })
-const { data, isLoading, error } = useDeals(computed(() => ({ ...filters, limit: PAGE_SIZE, offset: offset.value })))
-
-function sort(column: string) {
-  if (filters.sort_by === column) filters.sort_order = filters.sort_order === 'asc' ? 'desc' : 'asc'
-  else Object.assign(filters, { sort_by: column, sort_order: 'desc' })
-}
 </script>
 
 <template>
   <PageBand>
     <template #title>
-      <span v-if="prediction" aria-live="polite">The chance of closing this deal is {{ percent(prediction.win_chance) }}</span>
+      <span v-if="prediction && name">{{ name }} is {{ percent(prediction.win_chance) }} likely to close</span>
+      <span v-else-if="prediction">{{ untouched ? 'This example' : 'Your' }} deal is {{ percent(prediction.win_chance) }} likely to close</span>
       <template v-else>Win chance</template>
     </template>
-    <p v-if="prediction" class="mt-3 text-band-soft">That is {{ versusAverage }}. Change the details to see what moves it.</p>
-    <Notice v-if="predictionError || optionsError" role="alert" class="mt-4">{{ errorText(predictionError || optionsError) }}</Notice>
+    <p v-if="prediction" class="mt-3 max-w-prose text-band-soft" aria-live="polite">
+      {{ inHundred }} {{ untouched ? 'Replace the details below with your own deal.' : 'Change a detail to see what would help.' }}
+    </p>
+    <Notice v-if="predictionError || error" role="alert" class="mt-4">{{ errorText(predictionError || error) }}</Notice>
 
-    <form v-if="options" class="mt-6 grid max-w-xl grid-cols-2 gap-x-3 gap-y-4 text-sm sm:grid-cols-3" @submit.prevent>
-      <label>
-        <span class="mb-1 block text-band-soft">Amount in USD</span>
-        <input v-model.number="deal.amount" type="number" min="0" step="1000" class="field w-full" :aria-invalid="!amountOk" />
-        <span class="mt-1 block" :class="amountOk && 'text-band-soft'">{{ amountOk ? 'Only the size range counts' : 'Enter an amount of 0 or more.' }}</span>
-      </label>
-      <label>
-        <span class="mb-1 block text-band-soft">Past purchases</span>
-        <select v-model.number="deal.client_history_band" class="field w-full">
-          <option v-for="(name, band) in historyBands" :key="band" :value="band">{{ name }}</option>
-        </select>
-      </label>
-      <label v-for="item in selects" :key="item.key">
-        <span class="mb-1 block text-band-soft">{{ item.label }}</span>
-        <select v-model="deal[item.key]" class="field w-full">
-          <option v-for="name in options[item.key]" :key="name">{{ name }}</option>
+    <form v-if="report" class="mt-6 grid max-w-xl grid-cols-2 gap-x-3 gap-y-4 text-sm sm:grid-cols-3" @submit.prevent @input="untouched = false">
+      <label v-for="field in report.fields" :key="field.key" class="min-w-0">
+        <span class="mb-1 block truncate text-band-soft" :title="field.label">{{ field.key === 'amount' ? `Amount in ${report.currency}` : field.label }}</span>
+        <template v-if="field.type === 'number'">
+          <input v-model.number="deal[field.key]" type="number" step="any" :min="field.key === 'amount' ? 0 : undefined" class="field w-full" :aria-invalid="!valid(field)" />
+          <span v-if="!valid(field)" class="mt-1 block">{{ field.key === 'amount' ? 'Enter an amount of 0 or more.' : 'Enter a number.' }}</span>
+          <span v-else-if="field.key === 'amount'" class="mt-1 block text-band-soft">Only the size range counts</span>
+        </template>
+        <select v-else v-model="deal[field.key]" class="field w-full">
+          <option v-if="field.blanks || !deal[field.key]" :value="null">Not known</option>
+          <option v-for="choice in choices(field)" :key="choice">{{ choice }}</option>
         </select>
       </label>
     </form>
 
     <template v-if="prediction" #aside>
-      <h2>What moves this chance</h2>
-      <p class="mb-3 text-sm text-band-soft">Percentage points each fact adds or takes away</p>
+      <h2>Why this chance</h2>
+      <p class="mb-3 text-sm text-band-soft">Percentage points each fact adds or takes away. Blue helps and rust hurts.</p>
       <Reasons :reasons="prediction.reasons" on-band />
+      <p class="mt-3 text-sm text-band-soft">Each bar shows what the chance would lose or gain without that fact. They do not add up to the chance.</p>
     </template>
   </PageBand>
 
-  <section class="mx-auto max-w-page px-2 pb-16 pt-8 sm:px-8" aria-labelledby="test-deals">
-    <div class="px-2 sm:px-0">
-      <h2 id="test-deals">Deals the model had not seen</h2>
-      <p v-if="data" class="mt-1 max-w-prose text-ink-soft" aria-live="polite">
-        {{ isFiltered ? `${count(data.total)} test deals match.` : `A random ${count(data.total)} of the test deals.` }}
-        <template v-if="data.total">
-          The model expected {{ count(Math.round(data.expected_wins)) }} wins and {{ count(data.actual_wins) }} happened.
-        </template>
-      </p>
+  <section v-if="report" class="mx-auto max-w-page px-2 pb-16 pt-6 sm:px-8">
+    <div class="sheet grid gap-x-14 gap-y-6 p-4 sm:p-6 md:grid-cols-2">
+      <div>
+        <h2>Can you trust it?</h2>
+        <p class="mt-1 max-w-prose">
+          In a test on {{ count(report.metrics.test_deals) }} past deals, the tenth it rated highest closed
+          {{ percent(report.metrics.model.top_tenth_win_rate) }} of the time. Across all of them,
+          {{ percent(report.metrics.test_win_rate) }} closed.
+        </p>
+        <RouterLink to="/accuracy" class="link mt-2 inline-block">See how accurate it is</RouterLink>
+      </div>
+      <div>
+        <h2>What does it know?</h2>
+        <p class="mt-1 max-w-prose">
+          Only the facts above, compared with {{ count(report.deals.train + report.deals.calibrate) }} closed deals
+          ({{ report.name }}). It does not know about your meetings, the buyer’s budget or how the deal has moved.
+        </p>
+        <RouterLink to="/data" class="link mt-2 inline-block">Change the deals it learns from</RouterLink>
+      </div>
     </div>
-    <Notice v-if="error" role="alert" class="sheet mt-4 p-5">{{ errorText(error) }}</Notice>
-    <template v-else>
-      <div class="my-4 grid grid-cols-2 items-end gap-3 px-2 sm:px-0 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-        <MultiSelect v-model="filters.product" :options="options?.product ?? []" label="Product" placeholder="All products" />
-        <MultiSelect v-model="filters.region" :options="options?.region ?? []" label="Region" placeholder="All regions" />
-        <MultiSelect v-model="filters.channel" :options="options?.channel ?? []" label="Sales channel" placeholder="All channels" />
-        <RangeSlider v-model:min-value="filters.min_chance" v-model:max-value="filters.max_chance" :min="0" :max="100" :step="1" label="Win chance (%)" />
-        <button type="button" class="btn" :disabled="!isFiltered" @click="reset">Reset filters</button>
-      </div>
-      <div class="sheet pb-2">
-        <DealList :deals="data?.deals ?? []" :loading="isLoading" :sort-by="filters.sort_by" :sort-order="filters.sort_order" @sort="sort" />
-      </div>
-      <Pager v-if="data" v-model:offset="offset" class="mt-4 px-2 sm:px-0" :limit="PAGE_SIZE" :total="data.total" />
-    </template>
   </section>
 </template>

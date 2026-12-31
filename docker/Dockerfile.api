@@ -16,8 +16,9 @@ COPY app/ ./app/
 COPY api/ ./api/
 COPY core/ ./core/
 COPY models/ ./models/
-COPY data/ ./data/
 COPY dataset/ ./dataset/
+# Imported exports and uploaded deals go here. Git keeps none of it
+RUN mkdir -p data
 
 # Install dependencies
 RUN pip install --no-cache-dir -c constraints.txt -e ".[api]"

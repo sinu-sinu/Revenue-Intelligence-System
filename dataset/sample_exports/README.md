@@ -16,4 +16,14 @@ To make your own file, use these columns:
 | `outcome` | `open`, `won` or `lost` |
 | `account` | Optional name or alias |
 
-The report ignores extra columns, but the whole file is stored. Remove anything you don't need before importing.
+## Columns for win chances
+
+Add the facts your win model learned from, as extra columns. Case, spaces and underscores in their names do not matter. The app uses the `amount` column above for deal size.
+
+The IBM sample needs `product`, `region`, `channel`, `competitor` and `past_purchases`. These two files have made-up values for them. If you use your own closed deals, the **Learned from** page lists the columns.
+
+Without these columns, or for deals in another currency, the report still works but shows no win chances.
+
+## Before you import
+
+The report ignores other columns, but the whole file is stored. Remove anything you don't need before importing.

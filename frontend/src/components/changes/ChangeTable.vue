@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { ChangeReport, DealChange } from '@/api/types'
 import DateTrack from './DateTrack.vue'
 import { closeDates, whatChanged } from '@/describe'
-import { money, shortDay, signedMoney } from '@/format'
+import { money, percent, shortDay, signedMoney } from '@/format'
 import { periodName } from '@/periods'
 
 const props = defineProps<{
@@ -51,11 +51,12 @@ function effectTone({ period_effect: effect, categories }: DealChange) {
 <template>
   <table class="w-full table-fixed text-sm">
     <colgroup>
-      <col class="w-[42%] md:w-[25%]" />
-      <col class="w-[33%] md:w-[24%]" />
-      <col class="hidden md:table-column md:w-[27%]" />
+      <col class="w-[40%] md:w-[22%]" />
+      <col class="w-[33%] md:w-[21%]" />
+      <col class="hidden md:table-column md:w-[23%]" />
       <col class="hidden md:table-column" />
-      <col class="w-[25%] md:w-[12%]" />
+      <col class="hidden md:table-column md:w-[9%]" />
+      <col class="w-[27%] md:w-[13%]" />
     </colgroup>
     <thead>
       <tr class="border-b border-line">
@@ -69,8 +70,9 @@ function effectTone({ period_effect: effect, categories }: DealChange) {
           </span>
           <span class="absolute bottom-0 left-1/2 top-1/4 w-px bg-ink" aria-hidden="true" />
         </th>
-        <th scope="col" class="hidden py-2.5 pr-3 text-right md:table-cell">Amount</th>
-        <th scope="col" class="py-2.5 pr-4 text-right sm:pr-6">Effect</th>
+        <th scope="col" class="hidden py-2.5 pr-3 text-right align-top md:table-cell">Amount</th>
+        <th scope="col" class="hidden py-2.5 pr-3 text-right leading-tight md:table-cell">Win chance</th>
+        <th scope="col" class="py-2.5 pr-4 text-right leading-tight sm:pr-6">Effect on total</th>
       </tr>
     </thead>
     <tbody ref="body">
@@ -98,6 +100,7 @@ function effectTone({ period_effect: effect, categories }: DealChange) {
           <td class="py-2.5 pr-3">
             <span class="block">{{ whatChanged(row) }}</span>
             <span class="block text-ink-soft">{{ closeDates(row) }}</span>
+            <span v-if="row.win_chance !== null" class="block md:hidden">{{ percent(row.win_chance) }} win chance</span>
           </td>
           <td class="relative hidden p-0 align-middle md:table-cell">
             <span class="absolute inset-y-0 left-1/2 w-px bg-ink" aria-hidden="true" />
@@ -109,6 +112,10 @@ function effectTone({ period_effect: effect, categories }: DealChange) {
               <span class="sr-only">was </span><s class="decoration-control">{{ money(row.before.amount, row.before.currency) }}</s>
             </span>
           </td>
+          <td class="hidden py-2.5 pr-3 text-right md:table-cell">
+            <template v-if="row.win_chance !== null">{{ percent(row.win_chance) }}</template>
+            <span v-else class="text-ink-soft"><span aria-hidden="true">–</span><span class="sr-only">None</span></span>
+          </td>
           <td class="py-2.5 pr-4 text-right font-semibold sm:pr-6" :class="effectTone(row)">
             {{ signedMoney(row.period_effect, currency) }}
             <span v-if="row.opportunity_id in report.verdicts" class="block font-normal text-ink-soft">
@@ -117,7 +124,7 @@ function effectTone({ period_effect: effect, categories }: DealChange) {
           </td>
         </tr>
         <tr v-if="inline && selected === row.opportunity_id" class="border-b border-line bg-tint">
-          <td colspan="5" class="px-4 pb-6 pt-2 sm:px-6"><slot name="detail" :row="row" /></td>
+          <td colspan="6" class="px-4 pb-6 pt-2 sm:px-6"><slot name="detail" :row="row" /></td>
         </tr>
       </template>
     </tbody>
