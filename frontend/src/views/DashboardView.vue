@@ -8,8 +8,6 @@ import {
   ExclamationTriangleIcon,
   ArrowTrendingUpIcon,
   ChartBarSquareIcon,
-  ShieldExclamationIcon,
-  ChartPieIcon,
 } from '@heroicons/vue/24/solid'
 
 const router = useRouter()
@@ -42,9 +40,9 @@ const riskDistribution = computed(() => {
 <template>
   <div class="space-y-8">
     <!-- Header -->
-    <div class="animate-in">
-      <h1 class="text-3xl font-semibold text-surface-50 tracking-tight">Dashboard</h1>
-      <p class="mt-2 text-surface-400">Overview of your sales pipeline and risk assessment</p>
+    <div>
+      <h1 class="text-3xl font-semibold text-surface-50 tracking-tight">Sandbox overview</h1>
+      <p class="mt-2 text-surface-400">Totals for the bundled sample deals</p>
     </div>
 
     <!-- Loading State -->
@@ -55,27 +53,27 @@ const riskDistribution = computed(() => {
     <!-- Dashboard Content -->
     <template v-else-if="summary">
       <!-- Key Metrics -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 animate-in stagger-1">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
         <MetricCard
-          label="At-Risk Revenue"
+          label="Flagged list value" format="currency"
           :value="summary.at_risk_revenue"
           :icon="CurrencyDollarIcon"
           variant="danger"
         />
         <MetricCard
-          label="High Risk Deals"
+          label="High or critical"
           :value="summary.high_risk_count"
           :icon="ExclamationTriangleIcon"
           variant="warning"
         />
         <MetricCard
-          label="Avg Win Probability"
+          label="Avg. win chance" format="percent"
           :value="summary.avg_win_probability"
           :icon="ArrowTrendingUpIcon"
           variant="success"
         />
         <MetricCard
-          label="Total Active Deals"
+          label="Engaging deals"
           :value="summary.total_deals"
           :icon="ChartBarSquareIcon"
           variant="accent"
@@ -83,20 +81,18 @@ const riskDistribution = computed(() => {
       </div>
 
       <!-- Risk Distribution -->
-      <div class="card-dark p-6 animate-in stagger-2">
+      <div class="card-dark p-6">
         <h2 class="text-lg font-semibold text-surface-50 mb-5">Risk Distribution</h2>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div
             v-for="item in riskDistribution"
             :key="item.category"
             :class="[
-              'relative p-5 rounded-xl border transition-all duration-300 hover:scale-[1.02] cursor-default',
+              'relative p-5 rounded-xl border',
               item.bgColor,
               item.borderColor,
             ]"
           >
-            <!-- Glow effect -->
-            
             <p :class="['text-4xl font-bold font-mono tracking-tight', item.textColor]">
               {{ item.count }}
             </p>
@@ -109,33 +105,27 @@ const riskDistribution = computed(() => {
       </div>
 
       <!-- Quick Actions -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 animate-in stagger-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <button
           @click="navigateTo('/risk')"
-          class="group card-dark p-6 text-left hover:shadow-card-hover transition-all duration-300 glow-border"
+          class="group card-dark p-6 text-left hover:shadow-card-hover transition-all duration-300"
         >
           <div class="flex items-center gap-5">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-accent flex items-center justify-center shadow-glow group-hover:shadow-glow transition-shadow">
-              <ShieldExclamationIcon class="w-7 h-7 text-surface-950" />
-            </div>
             <div>
-              <h3 class="text-lg font-semibold text-surface-50">Risk Dashboard</h3>
-              <p class="text-sm text-surface-400 mt-1">View and filter at-risk deals</p>
+              <h3 class="text-lg font-semibold text-surface-50">Scored deals</h3>
+              <p class="text-sm text-surface-400 mt-1">Filter the sample deals by rule-based score</p>
             </div>
           </div>
         </button>
 
         <button
           @click="navigateTo('/forecast')"
-          class="group card-dark p-6 text-left hover:shadow-card-hover transition-all duration-300 glow-border"
+          class="group card-dark p-6 text-left hover:shadow-card-hover transition-all duration-300"
         >
           <div class="flex items-center gap-5">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-success flex items-center justify-center">
-              <ChartPieIcon class="w-7 h-7 text-surface-950" />
-            </div>
             <div>
-              <h3 class="text-lg font-semibold text-surface-50">Revenue Forecast</h3>
-              <p class="text-sm text-surface-400 mt-1">Monte Carlo simulation with confidence bands</p>
+              <h3 class="text-lg font-semibold text-surface-50">Forecast</h3>
+              <p class="text-sm text-surface-400 mt-1">Explore simulated outcomes by week</p>
             </div>
           </div>
         </button>

@@ -2,14 +2,13 @@
 
 import sys
 from pathlib import Path
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Query
+from typing import Literal, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 # Add parent directory to path to import app services
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from app.services.data_loader import DataLoader
-from app.services.risk_calculator import RiskCalculator
+from app.services.data_loader import data_loader
 from api.schemas.deal import (
     DealSummary,
     DealDetail,
@@ -22,11 +21,17 @@ from api.schemas.deal import (
 )
 from api.services.explainer_service import get_explainer_service
 
-router = APIRouter(prefix="/deals", tags=["deals"])
 
-# Initialize services
-data_loader = DataLoader()
-risk_calculator = RiskCalculator()
+def require_demo_data():
+    """Refuse with a reason, so a missing file never looks like an empty pipeline."""
+    status = data_loader.status()
+    if status.state in ("missing", "malformed"):
+        raise HTTPException(status_code=503, detail=status.message)
+
+
+router = APIRouter(
+    prefix="/deals", tags=["deals"], dependencies=[Depends(require_demo_data)]
+)
 
 
 def _row_to_summary(row) -> DealSummary:
@@ -99,9 +104,19 @@ async def list_deals(
     risk_category: Optional[list[str]] = Query(None, description="Filter by risk categories"),
     min_risk_score: int = Query(0, ge=0, le=100),
     max_risk_score: int = Query(100, ge=0, le=100),
-    sort_by: str = Query("risk_score", description="Sort field"),
-    sort_order: str = Query("desc", description="asc or desc"),
+    sort_by: Literal[
+        "opportunity_id",
+        "account",
+        "product",
+        "sales_agent",
+        "risk_category",
+        "risk_score",
+        "win_probability",
+        "product_sales_price",
+    ] = Query("risk_score", description="Sort field"),
+    sort_order: Literal["asc", "desc"] = Query("desc", description="asc or desc"),
     limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0, description="Rows to skip"),
 ):
     """
     List deals with optional filters.
@@ -121,18 +136,21 @@ async def list_deals(
 
     total = len(df)
 
-    # Sort
-    if sort_by in df.columns:
-        ascending = sort_order.lower() == "asc"
-        df = df.sort_values(sort_by, ascending=ascending)
+    list_value = float(df["product_sales_price"].sum()) if total else 0.0
 
-    # Limit
-    df = df.head(limit)
+    # Break ties by ID so pages never repeat or skip a deal
+    if total:
+        keys = list(dict.fromkeys([sort_by, "opportunity_id"]))
+        df = df.sort_values(keys, ascending=[sort_order == "asc", True][: len(keys)])
+
+    df = df.iloc[offset : offset + limit]
 
     # Convert to response models
     deals = [_row_to_summary(row) for _, row in df.iterrows()]
 
-    return DealListResponse(deals=deals, total=total, limit=limit)
+    return DealListResponse(
+        deals=deals, total=total, limit=limit, offset=offset, list_value=list_value
+    )
 
 
 @router.get("/summary", response_model=SummaryStats)
@@ -146,6 +164,7 @@ async def get_summary():
 
     return SummaryStats(
         total_deals=stats["total_deals"],
+        total_list_value=stats["total_list_value"],
         at_risk_revenue=stats["at_risk_revenue"],
         high_risk_count=stats["high_risk_count"],
         avg_win_probability=stats["avg_win_probability"],

@@ -29,7 +29,7 @@ function getCellValue(row: any, column: Column): string {
   }
   if (typeof value === 'number') {
     if (value >= 1000) {
-      return `$${value.toLocaleString()}`
+      return `$${value.toLocaleString('en-US')}`
     }
     if (value < 1 && value > 0) {
       return `${(value * 100).toFixed(0)}%`
@@ -56,19 +56,26 @@ function handleSort(column: Column) {
               v-for="column in columns"
               :key="column.key"
               :class="[
-                'px-6 py-4 text-xs font-semibold text-surface-400 uppercase tracking-wider',
+                'px-4 py-3 text-xs text-surface-400 ',
                 column.align === 'right' ? 'text-right' : column.align === 'center' ? 'text-center' : 'text-left',
-                column.sortable ? 'cursor-pointer hover:text-surface-200 select-none transition-colors' : '',
+                column.sortable ? 'hover:text-surface-200' : '',
               ]"
-              @click="handleSort(column)"
+              scope="col"
+              :aria-sort="sortBy === column.key ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined"
             >
-              <div class="flex items-center gap-2" :class="column.align === 'right' ? 'justify-end' : ''">
+              <component
+                :is="column.sortable ? 'button' : 'div'"
+                :type="column.sortable ? 'button' : undefined"
+                class="flex items-center gap-2 font-semibold"
+                :class="column.align === 'right' ? 'ml-auto' : column.align === 'center' ? 'mx-auto' : ''"
+                @click="handleSort(column)"
+              >
                 {{ column.label }}
                 <span v-if="column.sortable && sortBy === column.key" class="text-accent-500">
                   <ChevronUpIcon v-if="sortOrder === 'asc'" class="w-4 h-4" />
                   <ChevronDownIcon v-else class="w-4 h-4" />
                 </span>
-              </div>
+              </component>
             </th>
           </tr>
         </thead>
@@ -96,7 +103,7 @@ function handleSort(column: Column) {
               v-for="column in columns"
               :key="column.key"
               :class="[
-                'px-6 py-4 whitespace-nowrap text-sm',
+                'px-4 py-2.5 whitespace-nowrap text-sm tabular-nums',
                 column.align === 'right' ? 'text-right' : column.align === 'center' ? 'text-center' : 'text-left',
               ]"
             >

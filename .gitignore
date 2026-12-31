@@ -89,3 +89,9 @@ experiments/mlruns/
 #additional files
 plan/
 scripts/
+
+# Imported pipeline exports may hold customer data
+data/snapshots/
+
+# Large and rebuilt by the backtest. report.json records its hash
+experiments/backtest/predictions.csv

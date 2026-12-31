@@ -33,7 +33,7 @@ const chartData = computed(() => ({
       pointRadius: 0,
     },
     {
-      label: 'P50 (Expected)',
+      label: 'P50 (Median)',
       data: props.periods.map((p) => p.p50),
       borderColor: 'rgba(20, 184, 166, 1)',
       backgroundColor: 'rgba(20, 184, 166, 0.1)',
@@ -89,7 +89,7 @@ const chartOptions = {
       callbacks: {
         label: (context: any) => {
           const value = context.raw as number
-          return `${context.dataset.label}: $${value.toLocaleString()}`
+          return `${context.dataset.label}: $${value.toLocaleString('en-US')}`
         },
       },
     },

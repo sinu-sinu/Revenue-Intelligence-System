@@ -1,6 +1,6 @@
 """Forecast-related Pydantic schemas."""
 
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 from pydantic import BaseModel, Field
 
@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 class ForecastRequest(BaseModel):
     """Request parameters for forecast generation."""
     horizon_weeks: int = Field(12, ge=1, le=52, description="Forecast horizon in weeks")
-    period: str = Field("week", description="Aggregation period (week/month)")
+    period: Literal["week", "month"] = Field("week", description="Aggregation period (week/month)")
     accounts: Optional[list[str]] = Field(None, description="Filter by accounts")
     sales_agents: Optional[list[str]] = Field(None, description="Filter by sales agents")
     products: Optional[list[str]] = Field(None, description="Filter by products")

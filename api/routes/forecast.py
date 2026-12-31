@@ -2,12 +2,13 @@
 
 import sys
 from pathlib import Path
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 # Add parent directory to path to import core modules
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from app.services.data_loader import DataLoader
+from api.routes.deals import require_demo_data
+from app.services.data_loader import data_loader
 from core.forecasting.revenue_forecast import RevenueForecast
 from api.schemas.forecast import (
     ForecastRequest,
@@ -17,10 +18,9 @@ from api.schemas.forecast import (
     DealForecast,
 )
 
-router = APIRouter(prefix="/forecast", tags=["forecast"])
-
-# Initialize services
-data_loader = DataLoader()
+router = APIRouter(
+    prefix="/forecast", tags=["forecast"], dependencies=[Depends(require_demo_data)]
+)
 
 
 @router.post("", response_model=ForecastResponse)

@@ -127,8 +127,10 @@ class DealPredictor:
                     self.feature_cols = config.get("features", [])
                 logger.info(f"Loaded feature config: {len(self.feature_cols)} features")
             
-            self._models_loaded = True
-            return True
+            self._models_loaded = all(item is not None for item in (
+                self.lgbm_model, self.calibrator, self.time_model, self.label_encoders
+            )) and bool(self.feature_cols)
+            return self._models_loaded
             
         except Exception as e:
             logger.error(f"Failed to load models: {e}")
@@ -355,6 +357,7 @@ class DealPredictor:
         # Enrich with reference data
         enriched = self._enrich_deals(open_deals)
         
+        rng = np.random.default_rng(42)
         # For demo/precomputed predictions, use a simple heuristic
         # In production, this would use the trained models
         predictions = []
@@ -379,7 +382,7 @@ class DealPredictor:
             if price > 5000:
                 prob_adj -= 0.05
             
-            win_prob = np.clip(base_prob + prob_adj + np.random.normal(0, 0.05), 0.1, 0.9)
+            win_prob = np.clip(base_prob + prob_adj + rng.normal(0, 0.05), 0.1, 0.9)
             
             # Risk score
             risk_score, risk_cat = self._compute_risk_score(win_prob, days, price)
@@ -387,10 +390,10 @@ class DealPredictor:
             # Time to close prediction
             # Use a more realistic distribution: shorter for newer deals, longer for older ones
             # This ensures some deals close soon (for forecast visibility)
-            base_close = 14 + np.random.exponential(21)  # Mean of ~35 days
+            base_close = 14 + rng.exponential(21)  # Mean of ~35 days
             # Older deals slightly longer to close
             age_factor = min(days / 365, 1) * 20  # Up to 20 extra days for oldest deals
-            pred_days = int(base_close + age_factor + np.random.normal(0, 7))
+            pred_days = int(base_close + age_factor + rng.normal(0, 7))
             pred_days = max(7, min(pred_days, 120))  # Clamp to 7-120 days
             
             # Risk drivers

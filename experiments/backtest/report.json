@@ -1,0 +1,338 @@
+{
+  "question": "Won within 28 days, among deals open at a weekly cutoff",
+  "quarters": [
+    {
+      "quarter": "2017Q3",
+      "cutoffs": {
+        "train": [
+          "2017-03-04",
+          "2017-03-11",
+          "2017-03-18",
+          "2017-03-25"
+        ],
+        "tune": [
+          "2017-04-22",
+          "2017-04-29"
+        ],
+        "calibrate": [
+          "2017-05-27",
+          "2017-06-03"
+        ],
+        "test": [
+          "2017-07-01",
+          "2017-07-08",
+          "2017-07-15",
+          "2017-07-22",
+          "2017-07-29",
+          "2017-08-05",
+          "2017-08-12",
+          "2017-08-19",
+          "2017-08-26",
+          "2017-09-02",
+          "2017-09-09",
+          "2017-09-16",
+          "2017-09-23",
+          "2017-09-30"
+        ]
+      },
+      "model_settings": {
+        "num_leaves": 4,
+        "min_child_samples": 200,
+        "n_estimators": 50
+      },
+      "deal_weeks": 30113,
+      "win_rate_28_days": 0.11536545677946401,
+      "results": {
+        "constant": {
+          "brier": 0.11193679359809075,
+          "top_ten_precision": 0.08571428571428573,
+          "dollar_mae": 524602.4258018008,
+          "dollar_bias": 524602.4258018008,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 185464.4071428571,
+          "reliability": [
+            {
+              "predicted": 0.2148,
+              "observed": 0.1154,
+              "count": 30113
+            }
+          ]
+        },
+        "previous_28_days": {
+          "brier": 0.10810800966300893,
+          "top_ten_precision": 0.08571428571428573,
+          "dollar_mae": 364507.26717085886,
+          "dollar_bias": 119781.14935523005,
+          "interval_80_coverage": 0.21428571428571427,
+          "interval_80_width": 151629.88571428575,
+          "reliability": [
+            {
+              "predicted": 0.0628,
+              "observed": 0.1486,
+              "count": 6455
+            },
+            {
+              "predicted": 0.1499,
+              "observed": 0.1111,
+              "count": 21972
+            },
+            {
+              "predicted": 0.2595,
+              "observed": 0.0433,
+              "count": 1686
+            }
+          ]
+        },
+        "age_band": {
+          "brier": 0.10613641587539588,
+          "top_ten_precision": 0.2,
+          "dollar_mae": 464077.19678580563,
+          "dollar_bias": 464077.19678580563,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 175281.8928571428,
+          "reliability": [
+            {
+              "predicted": 0.0774,
+              "observed": 0.0607,
+              "count": 6494
+            },
+            {
+              "predicted": 0.1587,
+              "observed": 0.0818,
+              "count": 16249
+            },
+            {
+              "predicted": 0.3834,
+              "observed": 0.2557,
+              "count": 4897
+            },
+            {
+              "predicted": 0.4434,
+              "observed": 0.2018,
+              "count": 2473
+            }
+          ]
+        },
+        "model": {
+          "brier": 0.12149929486550907,
+          "top_ten_precision": 0.14285714285714285,
+          "dollar_mae": 660398.5778390252,
+          "dollar_bias": 660398.5778390252,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 189710.08571428576,
+          "reliability": [
+            {
+              "predicted": 0.09,
+              "observed": 0.018,
+              "count": 1718
+            },
+            {
+              "predicted": 0.1369,
+              "observed": 0.095,
+              "count": 13323
+            },
+            {
+              "predicted": 0.2467,
+              "observed": 0.0823,
+              "count": 2709
+            },
+            {
+              "predicted": 0.3608,
+              "observed": 0.1581,
+              "count": 12363
+            }
+          ]
+        }
+      },
+      "strongest_brier_baseline": "age_band",
+      "strongest_dollar_baseline": "previous_28_days",
+      "brier_change_vs_strongest_90": [
+        0.003248376878031495,
+        0.021196800757755152
+      ],
+      "model_wins": false
+    },
+    {
+      "quarter": "2017Q4",
+      "cutoffs": {
+        "train": [
+          "2017-03-05",
+          "2017-03-12",
+          "2017-03-19",
+          "2017-03-26",
+          "2017-04-02",
+          "2017-04-09",
+          "2017-04-16",
+          "2017-04-23",
+          "2017-04-30",
+          "2017-05-07",
+          "2017-05-14",
+          "2017-05-21",
+          "2017-05-28",
+          "2017-06-04",
+          "2017-06-11",
+          "2017-06-18",
+          "2017-06-25"
+        ],
+        "tune": [
+          "2017-07-23",
+          "2017-07-30"
+        ],
+        "calibrate": [
+          "2017-08-27",
+          "2017-09-03"
+        ],
+        "test": [
+          "2017-10-01",
+          "2017-10-08",
+          "2017-10-15",
+          "2017-10-22",
+          "2017-10-29",
+          "2017-11-05",
+          "2017-11-12",
+          "2017-11-19",
+          "2017-11-26",
+          "2017-12-03"
+        ]
+      },
+      "model_settings": {
+        "num_leaves": 15,
+        "min_child_samples": 200,
+        "n_estimators": 50
+      },
+      "deal_weeks": 24315,
+      "win_rate_28_days": 0.10557269175406128,
+      "results": {
+        "constant": {
+          "brier": 0.09885998865240857,
+          "top_ten_precision": 0.14,
+          "dollar_mae": 425938.88693089737,
+          "dollar_bias": 417437.6631383528,
+          "interval_80_coverage": 0.2,
+          "interval_80_width": 179744.72999999998,
+          "reliability": [
+            {
+              "predicted": 0.1722,
+              "observed": 0.1056,
+              "count": 24315
+            }
+          ]
+        },
+        "previous_28_days": {
+          "brier": 0.09830777375707528,
+          "top_ten_precision": 0.14,
+          "dollar_mae": 399994.0348663904,
+          "dollar_bias": -81077.522310516,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 128076.91,
+          "reliability": [
+            {
+              "predicted": 0.0575,
+              "observed": 0.1087,
+              "count": 15103
+            },
+            {
+              "predicted": 0.1349,
+              "observed": 0.1004,
+              "count": 9212
+            }
+          ]
+        },
+        "age_band": {
+          "brier": 0.0997797209004077,
+          "top_ten_precision": 0.19,
+          "dollar_mae": 402009.8272836086,
+          "dollar_bias": 325905.9139955678,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 156490.23000000004,
+          "reliability": [
+            {
+              "predicted": 0.0403,
+              "observed": 0.0281,
+              "count": 10399
+            },
+            {
+              "predicted": 0.1533,
+              "observed": 0.1947,
+              "count": 5423
+            },
+            {
+              "predicted": 0.3211,
+              "observed": 0.1435,
+              "count": 8493
+            }
+          ]
+        },
+        "model": {
+          "brier": 0.10000171649917254,
+          "top_ten_precision": 0.14,
+          "dollar_mae": 323691.92830228416,
+          "dollar_bias": 323691.92830228416,
+          "interval_80_coverage": 0.0,
+          "interval_80_width": 144093.59,
+          "reliability": [
+            {
+              "predicted": 0.0303,
+              "observed": 0.0257,
+              "count": 12045
+            },
+            {
+              "predicted": 0.1441,
+              "observed": 0.1834,
+              "count": 3965
+            },
+            {
+              "predicted": 0.2519,
+              "observed": 0.1521,
+              "count": 2511
+            },
+            {
+              "predicted": 0.3542,
+              "observed": 0.1509,
+              "count": 2552
+            },
+            {
+              "predicted": 0.4455,
+              "observed": 0.2107,
+              "count": 2207
+            },
+            {
+              "predicted": 0.5336,
+              "observed": 0.2889,
+              "count": 1035
+            }
+          ]
+        }
+      },
+      "strongest_brier_baseline": "previous_28_days",
+      "strongest_dollar_baseline": "previous_28_days",
+      "brier_change_vs_strongest_90": [
+        -0.006357749210683063,
+        0.00975961519394093
+      ],
+      "model_wins": false
+    }
+  ],
+  "adopt_model": false,
+  "limits": [
+    "Close and engagement dates are assumed to have been recorded on the day.",
+    "List price stands in for the open amount.",
+    "No stage history, CRM probability or manager forecast exists to compare with.",
+    "Each quarter holds only three or four separate 28-day blocks."
+  ],
+  "provenance": {
+    "data_sha256": {
+      "sales_pipeline.csv": "02f44c2ccd46a1c7d7c1d2e568a7504c15560e11b3cdb330a0a8229a1a365421",
+      "products.csv": "5fb985638d44d53fa3b36276372dd9f5c3d1897a85822c92668e1b47f43167c5"
+    },
+    "predictions_sha256": "107c4db56ce573f48cc8350efbe93d0a8bfef66019115c1bd9c7d00866bba896",
+    "seed": 42,
+    "python": "3.12.0",
+    "packages": {
+      "lightgbm": "4.6.0",
+      "numpy": "2.3.5",
+      "pandas": "2.3.3",
+      "sklearn": "1.8.0"
+    }
+  }
+}

@@ -75,7 +75,7 @@ class RevenueForecast:
         self.n_simulations = n_simulations
         self.random_state = random_state
         
-        np.random.seed(random_state)
+        self.rng = np.random.default_rng(random_state)
     
     def _sample_close_dates(
         self,
@@ -109,7 +109,7 @@ class RevenueForecast:
         std = (days_p90 - days_p10) / 3.3
         std = np.maximum(std, 1)  # Minimum 1 day std
         
-        samples = np.random.normal(
+        samples = self.rng.normal(
             loc=days_p50.reshape(-1, 1),
             scale=std.reshape(-1, 1),
             size=(n_deals, n_samples)
@@ -126,6 +126,7 @@ class RevenueForecast:
         values: np.ndarray,
         wins: np.ndarray,
         forecast_date: datetime,
+        horizon_days: int,
         period: str = "week"
     ) -> pd.DataFrame:
         """
@@ -146,16 +147,16 @@ class RevenueForecast:
         # Convert days to period indices
         if period == "week":
             period_idx = close_dates // 7
-            max_periods = 13  # 13 weeks = ~quarter
+            max_periods = horizon_days // 7
             period_labels = [
                 (forecast_date + timedelta(weeks=i)).strftime("%Y-W%W")
                 for i in range(max_periods)
             ]
         else:  # month
             period_idx = close_dates // 30
-            max_periods = 6  # 6 months
+            max_periods = (horizon_days + 29) // 30
             period_labels = [
-                (forecast_date + timedelta(days=30*i)).strftime("%Y-%m")
+                (forecast_date + timedelta(days=30*i)).strftime("%Y-%m-%d")
                 for i in range(max_periods)
             ]
         
@@ -164,7 +165,7 @@ class RevenueForecast:
         
         for sim in range(n_sims):
             for deal in range(n_deals):
-                if wins[deal, sim]:
+                if wins[deal, sim] and close_dates[deal, sim] < horizon_days:
                     p_idx = period_idx[deal, sim]
                     if 0 <= p_idx < max_periods:
                         period_revenues[p_idx, sim] += values[deal]
@@ -235,7 +236,7 @@ class RevenueForecast:
         logger.info(f"Running {self.n_simulations} Monte Carlo simulations...")
         
         # Sample wins (Bernoulli for each deal, each simulation)
-        wins = np.random.random((n_deals, self.n_simulations)) < win_probs.reshape(-1, 1)
+        wins = self.rng.random((n_deals, self.n_simulations)) < win_probs.reshape(-1, 1)
         
         # Sample close dates
         close_dates = self._sample_close_dates(
@@ -252,6 +253,7 @@ class RevenueForecast:
             values,
             wins,
             forecast_date,
+            horizon_weeks * 7,
             period
         )
         

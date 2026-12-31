@@ -59,7 +59,7 @@ const rangeStyle = computed(() => {
 
 <template>
   <div>
-    <label v-if="label" class="block text-xs font-medium text-surface-400 mb-2">{{ label }}</label>
+    <span v-if="label" class="block text-xs font-medium text-surface-400 mb-2">{{ label }}</span>
     <!-- Match MultiSelect button height: py-2.5 = 10px top + 10px bottom, total ~42px -->
     <div class="h-[42px] flex items-center gap-3 px-4 bg-surface-800/50 border border-surface-700 rounded-xl">
       <!-- Min Value -->
@@ -75,6 +75,7 @@ const rangeStyle = computed(() => {
           :max="maxLimit"
           :step="stepValue"
           :value="localMin"
+          :aria-label="`${label ?? 'Range'} minimum`"
           @input="onMinInput"
           class="range-input"
         />
@@ -84,6 +85,7 @@ const rangeStyle = computed(() => {
           :max="maxLimit"
           :step="stepValue"
           :value="localMax"
+          :aria-label="`${label ?? 'Range'} maximum`"
           @input="onMaxInput"
           class="range-input"
         />

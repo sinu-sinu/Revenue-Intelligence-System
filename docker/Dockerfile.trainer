@@ -7,16 +7,17 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy project files
-COPY pyproject.toml ./
+COPY pyproject.toml README.md constraints.txt ./
 COPY core/ ./core/
 COPY models/ ./models/
 COPY dataset/ ./dataset/
 
 # Install dependencies with training extras
-RUN pip install --no-cache-dir -e ".[training]"
+RUN pip install --no-cache-dir -c constraints.txt -e ".[training]"
 
 # Create directories
 RUN mkdir -p models/artifacts logs data/predictions experiments
