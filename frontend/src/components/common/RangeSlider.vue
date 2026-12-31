@@ -59,11 +59,10 @@ const rangeStyle = computed(() => {
 
 <template>
   <div>
-    <span v-if="label" class="block text-xs font-medium text-surface-400 mb-2">{{ label }}</span>
-    <!-- Match MultiSelect button height: py-2.5 = 10px top + 10px bottom, total ~42px -->
-    <div class="h-[42px] flex items-center gap-3 px-4 bg-surface-800/50 border border-surface-700 rounded-xl">
+    <span v-if="label" class="mb-1 block text-sm text-ink-soft">{{ label }}</span>
+    <div class="field flex items-center gap-3">
       <!-- Min Value -->
-      <span class="text-sm font-mono text-accent-400 w-8 text-center flex-shrink-0">{{ localMin }}</span>
+      <span class="w-6 text-sm text-center flex-shrink-0">{{ localMin }}</span>
 
       <!-- Dual Range Slider -->
       <div class="range-slider flex-1">
@@ -92,7 +91,7 @@ const rangeStyle = computed(() => {
       </div>
 
       <!-- Max Value -->
-      <span class="text-sm font-mono text-accent-400 w-8 text-center flex-shrink-0">{{ localMax }}</span>
+      <span class="w-6 text-sm text-center flex-shrink-0">{{ localMax }}</span>
     </div>
   </div>
 </template>
@@ -107,14 +106,14 @@ const rangeStyle = computed(() => {
   position: absolute;
   width: 100%;
   height: 6px;
-  background: #334155;
+  background: rgb(var(--line));
   border-radius: 3px;
 }
 
 .range-selected {
   position: absolute;
   height: 6px;
-  background: #14b8a6;
+  background: rgb(var(--ink));
   border-radius: 3px;
 }
 
@@ -135,16 +134,13 @@ const rangeStyle = computed(() => {
   appearance: none;
   width: 16px;
   height: 16px;
-  background: #2dd4bf;
+  background: rgb(var(--ink));
   border-radius: 50%;
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .range-input::-webkit-slider-thumb:hover {
-  background: #5eead4;
   transform: scale(1.1);
 }
 
@@ -155,17 +151,14 @@ const rangeStyle = computed(() => {
 .range-input::-moz-range-thumb {
   width: 16px;
   height: 16px;
-  background: #2dd4bf;
-  border: none;
+  background: rgb(var(--ink));
+  border: 2px solid rgb(var(--paper));
   border-radius: 50%;
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .range-input::-moz-range-thumb:hover {
-  background: #5eead4;
   transform: scale(1.1);
 }
 </style>

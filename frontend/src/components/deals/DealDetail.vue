@@ -1,198 +1,58 @@
 <script setup lang="ts">
-import { type Component } from 'vue'
+import { computed } from 'vue'
+import MetricCard from '@/components/common/MetricCard.vue'
 import RiskBadge from '@/components/common/RiskBadge.vue'
 import type { DealDetail } from '@/api/types'
-import {
-  ClockIcon,
-  ArrowTrendingDownIcon,
-  CurrencyDollarIcon,
-  ExclamationTriangleIcon,
-  MapPinIcon,
-  BellAlertIcon,
-  EyeIcon,
-  CheckCircleIcon,
-  UserIcon,
-} from '@heroicons/vue/24/solid'
+import { money } from '@/format'
 
-defineProps<{
-  deal: DealDetail
-}>()
+const props = defineProps<{ deal: DealDetail }>()
 
-function getActionRecommendation(deal: DealDetail): {
-  action: string
-  description: string
-  color: string
-  bgColor: string
-  icon: Component
-} {
-  if (deal.risk_category === 'Critical' || deal.win_probability < 0.3) {
-    return {
-      action: 'Verify the next step',
-      description: 'Ask the owner when the buyer last confirmed a next step.',
-      color: 'text-rose-400',
-      bgColor: 'bg-rose-500/20',
-      icon: BellAlertIcon,
-    }
-  }
-  if (deal.risk_category === 'High') {
-    return {
-      action: 'Check for blockers',
-      description: 'Ask what could delay the decision and who can help.',
-      color: 'text-orange-400',
-      bgColor: 'bg-orange-500/20',
-      icon: ExclamationTriangleIcon,
-    }
-  }
-  if (deal.risk_category === 'Medium') {
-    return {
-      action: 'Check the date',
-      description: 'Ask whether the expected close date still holds.',
-      color: 'text-amber-400',
-      bgColor: 'bg-amber-500/20',
-      icon: EyeIcon,
-    }
-  }
-  return {
-    action: 'Nothing flagged',
-    description: 'No rule raised a question about this deal.',
-    color: 'text-emerald-400',
-    bgColor: 'bg-emerald-500/20',
-    icon: CheckCircleIcon,
-  }
-}
-
-function getDriverIcon(icon: string): Component {
-  const iconMap: Record<string, Component> = {
-    hourglass: ClockIcon,
-    chart_decreasing: ArrowTrendingDownIcon,
-    dollar: CurrencyDollarIcon,
-    warning: ExclamationTriangleIcon,
-  }
-  return iconMap[icon] || MapPinIcon
-}
-
-function getDriverColor(icon: string): string {
-  const colorMap: Record<string, string> = {
-    hourglass: 'text-blue-400 bg-blue-500/20',
-    chart_decreasing: 'text-rose-400 bg-rose-500/20',
-    dollar: 'text-emerald-400 bg-emerald-500/20',
-    warning: 'text-amber-400 bg-amber-500/20',
-  }
-  return colorMap[icon] || 'text-surface-400 bg-surface-700'
-}
+const question = computed(() => {
+  const { risk_category, win_probability } = props.deal
+  if (risk_category === 'Critical' || win_probability < 0.3) return 'When did the buyer last confirm a next step?'
+  if (risk_category === 'High') return 'What could delay the decision, and who can help?'
+  if (risk_category === 'Medium') return 'Does the expected close date still hold?'
+  return null
+})
+// The generator adds this placeholder when no rule fired.
+const drivers = computed(() => props.deal.risk_drivers.filter((d) => d.detail !== 'No significant risk factors'))
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="card-dark p-6">
-      <div class="flex items-start justify-between">
-        <div>
-          <h1 class="text-2xl font-semibold text-surface-50">{{ deal.account }}</h1>
-          <p class="text-surface-400 mt-1">{{ deal.product }} - {{ deal.deal_stage }}</p>
-          <p class="text-sm text-surface-500 mt-2 font-mono">ID: {{ deal.opportunity_id }}</p>
-        </div>
-        <RiskBadge :category="deal.risk_category" :score="deal.risk_score" size="lg" />
+  <div class="sheet grid gap-x-14 gap-y-8 p-6 lg:grid-cols-2">
+    <dl class="grid grid-cols-2 content-start gap-x-6 gap-y-5">
+      <div>
+        <dt class="text-sm text-ink-soft">Rule-based score</dt>
+        <dd class="mt-0.5 flex items-baseline gap-3">
+          <span class="text-lg font-semibold">{{ deal.risk_score }}</span>
+          <RiskBadge :category="deal.risk_category" class="text-sm" />
+        </dd>
       </div>
-    </div>
+      <MetricCard label="List price" :value="money(deal.product_sales_price, 'USD')" />
+      <MetricCard label="Simulated win chance" :value="`${(deal.win_probability * 100).toFixed(0)}%`" />
+      <MetricCard
+        label="Simulated days to close"
+        :value="String(deal.predicted_close_days)"
+        :note="`Range ${deal.predicted_close_range[0]} to ${deal.predicted_close_range[1]}`"
+      />
+      <MetricCard label="Days in stage" :value="String(deal.days_in_stage)" :note="deal.deal_stage" />
+    </dl>
 
-    <!-- Metrics Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-      <!-- Win Probability -->
-      <div class="card-dark p-5">
-        <p class="text-sm text-surface-400">Simulated win chance</p>
-        <div class="mt-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-2xl font-semibold text-surface-50 font-mono">{{ (deal.win_probability * 100).toFixed(0) }}%</span>
-          </div>
-          <div class="w-full bg-surface-800 rounded-full h-2">
-            <div
-              class="bg-accent-500 h-2 rounded-full"
-              :style="{ width: `${deal.win_probability * 100}%` }"
-            ></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Deal Value -->
-      <div class="card-dark p-5">
-        <p class="text-sm text-surface-400">List price</p>
-        <p class="text-2xl font-semibold text-surface-50 mt-3 font-mono">${{ deal.product_sales_price.toLocaleString('en-US') }}</p>
-      </div>
-
-      <!-- Predicted Close -->
-      <div class="card-dark p-5">
-        <p class="text-sm text-surface-400">Simulated days to close</p>
-        <p class="text-2xl font-semibold text-surface-50 mt-3 font-mono">{{ deal.predicted_close_days }}</p>
-        <p class="text-xs text-surface-500 mt-1">
-          Range: {{ deal.predicted_close_range[0] }}-{{ deal.predicted_close_range[1] }} days
-        </p>
-      </div>
-
-      <!-- Days in Stage -->
-      <div class="card-dark p-5">
-        <p class="text-sm text-surface-400">Days in Stage</p>
-        <p class="text-2xl font-semibold text-surface-50 mt-3 font-mono">{{ deal.days_in_stage }}</p>
-        <p class="text-xs text-surface-500 mt-1">{{ deal.deal_stage }}</p>
-      </div>
-    </div>
-
-    <!-- Risk Drivers -->
-    <div class="card-dark p-6">
-      <h2 class="text-lg font-semibold text-surface-50 mb-4">Rules that raised the score</h2>
-      <div v-if="deal.risk_drivers.length > 0" class="space-y-3">
-        <div
-          v-for="(driver, index) in deal.risk_drivers"
-          :key="index"
-          class="flex items-start gap-4 p-4 bg-surface-800/30 rounded-xl border border-surface-800"
-        >
-          <div :class="['w-10 h-10 rounded-xl flex items-center justify-center', getDriverColor(driver.icon)]">
-            <component :is="getDriverIcon(driver.icon)" class="w-5 h-5" />
-          </div>
-          <div class="flex-1">
-            <div class="flex items-center justify-between">
-              <h3 class="font-medium text-surface-100">{{ driver.driver }}</h3>
-            </div>
-            <p class="text-sm text-surface-400 mt-1">{{ driver.detail }}</p>
-          </div>
-        </div>
-      </div>
-      <p v-else class="text-surface-500">No significant risk drivers identified.</p>
-    </div>
-
-    <!-- Suggested review prompt -->
-    <div class="card-dark p-6">
-      <h2 class="text-lg font-semibold text-surface-50 mb-4">Question for the owner</h2>
-      <div class="flex items-center gap-4">
-        <div
-          :class="[
-            'w-14 h-14 rounded-xl flex items-center justify-center',
-            getActionRecommendation(deal).bgColor
-          ]"
-        >
-          <component
-            :is="getActionRecommendation(deal).icon"
-            :class="['w-7 h-7', getActionRecommendation(deal).color]"
-          />
-        </div>
-        <div>
-          <p :class="['text-xl font-semibold', getActionRecommendation(deal).color]">
-            {{ getActionRecommendation(deal).action }}
-          </p>
-          <p class="text-surface-400">{{ getActionRecommendation(deal).description }}</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sales Rep Info -->
-    <div class="card-dark p-6">
-      <h2 class="text-lg font-semibold text-surface-50 mb-4">Owner</h2>
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-accent-500/20 flex items-center justify-center">
-          <UserIcon class="w-5 h-5 text-accent-400" />
-        </div>
-        <p class="text-surface-100 font-medium">{{ deal.sales_agent }}</p>
-      </div>
+    <div class="space-y-7">
+      <section v-if="question">
+        <h2>Question for {{ deal.sales_agent }}</h2>
+        <p class="mt-1">{{ question }}</p>
+      </section>
+      <section>
+        <h2>Rules that raised the score</h2>
+        <ul v-if="drivers.length" class="mt-1 text-sm">
+          <li v-for="driver in drivers" :key="driver.driver" class="border-b border-line py-2.5">
+            <span class="font-semibold">{{ driver.driver }}</span>
+            <span class="block text-ink-soft">{{ driver.detail }}</span>
+          </li>
+        </ul>
+        <p v-else class="mt-1 text-sm text-ink-soft">No rule stood out. The score comes from win chance, age and price together.</p>
+      </section>
     </div>
   </div>
 </template>

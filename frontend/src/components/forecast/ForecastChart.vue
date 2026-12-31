@@ -2,134 +2,77 @@
 import { computed } from 'vue'
 import { Line } from 'vue-chartjs'
 import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler,
+  CategoryScale, Chart as ChartJS, Filler, LinearScale, LineElement, PointElement, Tooltip, type ChartOptions,
 } from 'chart.js'
 import type { ForecastPeriod } from '@/api/types'
+import { money } from '@/format'
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler)
 
-const props = defineProps<{
-  periods: ForecastPeriod[]
-}>()
+const props = defineProps<{ periods: ForecastPeriod[] }>()
 
-const chartData = computed(() => ({
-  labels: props.periods.map((p) => p.period),
-  datasets: [
-    {
-      label: 'P90 (Optimistic)',
-      data: props.periods.map((p) => p.p90),
-      borderColor: 'rgba(52, 211, 153, 0.8)',
-      backgroundColor: 'rgba(52, 211, 153, 0.1)',
-      fill: '+1',
-      tension: 0.4,
-      pointRadius: 0,
-    },
-    {
-      label: 'P50 (Median)',
-      data: props.periods.map((p) => p.p50),
-      borderColor: 'rgba(20, 184, 166, 1)',
-      backgroundColor: 'rgba(20, 184, 166, 0.1)',
-      fill: '+1',
-      tension: 0.4,
-      borderWidth: 3,
-      pointRadius: 4,
-      pointBackgroundColor: 'rgba(20, 184, 166, 1)',
-    },
-    {
-      label: 'P10 (Pessimistic)',
-      data: props.periods.map((p) => p.p10),
-      borderColor: 'rgba(244, 63, 94, 0.8)',
-      backgroundColor: 'rgba(244, 63, 94, 0.1)',
-      fill: 'origin',
-      tension: 0.4,
-      pointRadius: 0,
-    },
-  ],
-}))
+const token = (name: string, alpha = 1) =>
+  `rgb(${getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()} / ${alpha})`
+const ink = token('ink')
+const band = token('ink', 0.14)
 
-const chartOptions = {
+const chartData = computed(() => {
+  const range = { borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, backgroundColor: band }
+  return {
+    labels: props.periods.map((p) => p.period.replace(/^\d{4}-W0?/, 'Wk ')),
+    datasets: [
+      { label: 'High (P90)', data: props.periods.map((p) => p.p90), ...range, fill: '+2' },
+      {
+        label: 'Median',
+        data: props.periods.map((p) => p.p50),
+        borderColor: ink,
+        backgroundColor: ink,
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        fill: false,
+      },
+      { label: 'Low (P10)', data: props.periods.map((p) => p.p10), ...range, fill: false },
+    ],
+  }
+})
+
+const font = { family: '"Archivo Variable", system-ui, sans-serif', size: 12 }
+const options: ChartOptions<'line'> = {
   responsive: true,
   maintainAspectRatio: false,
+  animation: false,
+  interaction: { intersect: false, mode: 'index' },
   plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: '#94a3b8',
-        usePointStyle: true,
-        padding: 20,
-        font: {
-          family: '"DM Sans", system-ui, sans-serif',
-          size: 12,
-        },
-      },
-    },
+    legend: { display: false },
     tooltip: {
-      backgroundColor: '#1e293b',
-      titleColor: '#f1f5f9',
-      bodyColor: '#94a3b8',
-      borderColor: '#334155',
-      borderWidth: 1,
-      padding: 12,
-      boxPadding: 4,
-      usePointStyle: true,
-      titleFont: {
-        family: '"DM Sans", system-ui, sans-serif',
-      },
-      bodyFont: {
-        family: '"JetBrains Mono", monospace',
-      },
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          return `${context.dataset.label}: $${value.toLocaleString('en-US')}`
-        },
-      },
+      backgroundColor: token('band'),
+      displayColors: false,
+      padding: 10,
+      cornerRadius: 5,
+      titleFont: font,
+      bodyFont: font,
+      callbacks: { label: (item) => `${item.dataset.label}: ${money(Math.round(item.raw as number), 'USD')}` },
     },
   },
   scales: {
-    x: {
-      grid: {
-        color: 'rgba(51, 65, 85, 0.5)',
-      },
-      ticks: {
-        color: '#64748b',
-        font: {
-          family: '"DM Sans", system-ui, sans-serif',
-          size: 11,
-        },
-      },
-    },
+    x: { grid: { display: false }, border: { color: token('control') }, ticks: { color: token('ink-soft'), font, maxRotation: 0, autoSkipPadding: 16 } },
     y: {
-      grid: {
-        color: 'rgba(51, 65, 85, 0.5)',
-      },
-      ticks: {
-        color: '#64748b',
-        font: {
-          family: '"JetBrains Mono", monospace',
-          size: 11,
-        },
-        callback: (value: string | number) => `$${(Number(value) / 1000).toFixed(0)}K`,
-      },
+      beginAtZero: true,
+      border: { display: false },
+      grid: { color: token('line') },
+      ticks: { color: token('ink-soft'), font, maxTicksLimit: 6, callback: (v) => (v ? `$${(Number(v) / 1e6).toFixed(1)}M` : '$0') },
     },
-  },
-  interaction: {
-    intersect: false,
-    mode: 'index' as const,
   },
 }
 </script>
 
 <template>
-  <div class="h-80">
-    <Line :data="chartData" :options="chartOptions" />
+  <div>
+    <ul class="mb-3 flex gap-5 text-sm text-ink-soft">
+      <li class="flex items-center gap-2"><span class="h-0.5 w-5 bg-ink" aria-hidden="true" />Median</li>
+      <li class="flex items-center gap-2"><span class="h-3 w-5 rounded-[2px] bg-ink/15" aria-hidden="true" />Middle 80% of runs</li>
+    </ul>
+    <div class="h-80"><Line :data="chartData" :options="options" aria-label="Cumulative simulated sales by week" /></div>
   </div>
 </template>

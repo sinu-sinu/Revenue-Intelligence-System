@@ -1,130 +1,125 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/vue/24/solid'
-import { categoryLabels, type DealChange } from '@/api/types'
-import { day, money, signedMoney } from '@/format'
+import { computed, ref } from 'vue'
+import type { ChangeReport, DealChange } from '@/api/types'
+import DateTrack from './DateTrack.vue'
+import { closeDates, whatChanged } from '@/describe'
+import { money, shortDay, signedMoney } from '@/format'
+import { periodName } from '@/periods'
 
 const props = defineProps<{
   rows: DealChange[]
+  report: ChangeReport
   currency: string
-  verdicts: Record<string, boolean>
-  saving: boolean
+  /** Show the open deal under its row. Off when a side panel shows it. */
+  inline: boolean
 }>()
+const selected = defineModel<string | null>({ required: true })
+defineSlots<{ detail(props: { row: DealChange }): any }>()
 
-const emit = defineEmits<{ verdict: [id: string, worth: boolean | null] }>()
+const period = computed(() => ({ start: props.report.period_start, end: props.report.period_end }))
 
-const openId = ref<string | null>(null)
-watch(() => props.rows, () => { openId.value = null })
+// Days shown either side of the period end. Far-off dates sit at the edge.
+const reach = computed(() => {
+  const end = Date.parse(period.value.end)
+  const distances = props.rows
+    .flatMap((r) => [r.before?.projected_close, r.after?.projected_close])
+    .filter((d): d is string => !!d)
+    .map((d) => Math.abs(Date.parse(d) - end) / 86_400_000)
+  return Math.min(75, Math.max(14, ...distances))
+})
 
-function toggle(id: string) {
-  openId.value = openId.value === id ? null : id
+const body = ref<HTMLElement>()
+function step(event: KeyboardEvent, by: number) {
+  const buttons = [...body.value!.querySelectorAll<HTMLButtonElement>('button[data-row]')]
+  const next = buttons[buttons.indexOf(event.currentTarget as HTMLButtonElement) + by]
+  if (!next) return
+  event.preventDefault()
+  next.focus()
+  if (!props.inline) selected.value = next.dataset.row!
+}
+function choose(id: string) {
+  selected.value = props.inline && selected.value === id ? null : id
 }
 
-function label(row: DealChange) {
-  return row.categories.map((c) => categoryLabels[c]).join(', ') || 'No change'
-}
-
-// Red is for a confirmed loss. Amber is for anything still needing an answer.
-function tone(row: DealChange) {
-  if (row.categories.includes('lost')) return 'text-rose-300'
-  if (row.question) return 'text-amber-300'
-  return 'text-surface-300'
-}
-
-function answer(id: string, worth: boolean) {
-  emit('verdict', id, props.verdicts[id] === worth ? null : worth)
+const amountNow = (row: DealChange) => (row.after ?? row.before)!
+function effectTone({ period_effect: effect, categories }: DealChange) {
+  if (categories.includes('won')) return 'text-ink'
+  return effect > 0 ? 'text-up' : effect < 0 ? 'text-down' : 'text-ink-soft'
 }
 </script>
 
 <template>
-  <div class="overflow-x-auto border border-surface-800 rounded-lg">
-    <table class="w-full text-sm">
-      <thead class="bg-surface-900 text-left text-surface-400">
-        <tr>
-          <th scope="col" class="px-3 py-2 font-medium">Account</th>
-          <th scope="col" class="px-3 py-2 font-medium hidden md:table-cell">Owner</th>
-          <th scope="col" class="px-3 py-2 font-medium">Change</th>
-          <th scope="col" class="px-3 py-2 font-medium hidden lg:table-cell">Projected close</th>
-          <th scope="col" class="px-3 py-2 font-medium text-right hidden lg:table-cell">Amount</th>
-          <th scope="col" class="px-3 py-2 font-medium text-right">Effect on period</th>
+  <table class="w-full table-fixed text-sm">
+    <colgroup>
+      <col class="w-[42%] md:w-[25%]" />
+      <col class="w-[33%] md:w-[24%]" />
+      <col class="hidden md:table-column md:w-[27%]" />
+      <col class="hidden md:table-column" />
+      <col class="w-[25%] md:w-[12%]" />
+    </colgroup>
+    <thead>
+      <tr class="border-b border-line">
+        <th scope="col" class="py-2.5 pl-4 pr-3 sm:pl-6">Account</th>
+        <th scope="col" class="py-2.5 pr-3">What changed</th>
+        <th scope="col" class="relative hidden md:table-cell">
+          <span class="sr-only">Close date against the end of the period</span>
+          <span class="grid grid-cols-2" aria-hidden="true">
+            <span class="truncate pr-2 text-right">{{ periodName(period).length > 14 ? 'In period' : periodName(period) }}</span>
+            <span class="truncate pl-2">After {{ shortDay(period.end) }}</span>
+          </span>
+          <span class="absolute bottom-0 left-1/2 top-1/4 w-px bg-ink" aria-hidden="true" />
+        </th>
+        <th scope="col" class="hidden py-2.5 pr-3 text-right md:table-cell">Amount</th>
+        <th scope="col" class="py-2.5 pr-4 text-right sm:pr-6">Effect</th>
+      </tr>
+    </thead>
+    <tbody ref="body">
+      <template v-for="row in rows" :key="row.opportunity_id">
+        <tr
+          class="cursor-pointer border-b border-line align-top transition-colors duration-100"
+          :class="selected === row.opportunity_id ? 'bg-tint' : 'hover:bg-mist/60'"
+          @click="choose(row.opportunity_id)"
+        >
+          <td class="py-2.5 pl-4 pr-3 sm:pl-6">
+            <button
+              type="button"
+              class="block w-full break-words text-left font-semibold"
+              :data-row="row.opportunity_id"
+              :aria-expanded="inline ? selected === row.opportunity_id : undefined"
+              :aria-pressed="inline ? undefined : selected === row.opportunity_id"
+              @click.stop="choose(row.opportunity_id)"
+              @keydown.down="step($event, 1)"
+              @keydown.up="step($event, -1)"
+            >
+              {{ row.account || row.opportunity_id }}
+            </button>
+            <span class="block truncate text-ink-soft">{{ row.owner || 'No owner' }}</span>
+          </td>
+          <td class="py-2.5 pr-3">
+            <span class="block">{{ whatChanged(row) }}</span>
+            <span class="block text-ink-soft">{{ closeDates(row) }}</span>
+          </td>
+          <td class="relative hidden p-0 align-middle md:table-cell">
+            <span class="absolute inset-y-0 left-1/2 w-px bg-ink" aria-hidden="true" />
+            <DateTrack class="relative" :row="row" :period="period" :reach="reach" />
+          </td>
+          <td class="hidden py-2.5 pr-3 text-right md:table-cell">
+            <span class="block">{{ money(amountNow(row).amount, amountNow(row).currency) }}</span>
+            <span v-if="row.before && row.after && row.before.amount !== row.after.amount" class="block text-ink-soft">
+              <span class="sr-only">was </span><s class="decoration-control">{{ money(row.before.amount, row.before.currency) }}</s>
+            </span>
+          </td>
+          <td class="py-2.5 pr-4 text-right font-semibold sm:pr-6" :class="effectTone(row)">
+            {{ signedMoney(row.period_effect, currency) }}
+            <span v-if="row.opportunity_id in report.verdicts" class="block font-normal text-ink-soft">
+              {{ report.verdicts[row.opportunity_id] ? 'Discuss' : 'Skip' }}
+            </span>
+          </td>
         </tr>
-      </thead>
-      <tbody>
-        <template v-for="row in rows" :key="row.opportunity_id">
-          <tr
-            class="border-t border-surface-800 align-top cursor-pointer"
-            :class="openId === row.opportunity_id ? 'bg-accent-500/10' : 'hover:bg-surface-900'"
-            @click="toggle(row.opportunity_id)"
-          >
-            <td class="px-3 py-2.5 min-w-[9rem] max-w-[18rem]">
-              <button
-                type="button"
-                class="flex items-start gap-1.5 text-left font-medium text-surface-50"
-                :aria-expanded="openId === row.opportunity_id"
-                :aria-controls="`detail-${row.opportunity_id}`"
-                @click.stop="toggle(row.opportunity_id)"
-              >
-                <component
-                  :is="openId === row.opportunity_id ? ChevronDownIcon : ChevronRightIcon"
-                  class="w-4 h-4 mt-0.5 flex-shrink-0 text-surface-400"
-                  aria-hidden="true"
-                />
-                <span class="break-words min-w-0">{{ row.account || row.opportunity_id }}</span>
-              </button>
-              <span class="md:hidden block pl-[1.375rem] text-surface-400">{{ row.owner || 'No owner' }}</span>
-              <span v-if="row.opportunity_id in verdicts" class="block pl-[1.375rem] text-surface-400">
-                {{ verdicts[row.opportunity_id] ? 'Worth discussing' : 'Not worth discussing' }}
-              </span>
-            </td>
-            <td class="px-3 py-2.5 hidden md:table-cell">{{ row.owner || 'No owner' }}</td>
-            <td class="px-3 py-2.5" :class="tone(row)">{{ label(row) }}</td>
-            <td class="px-3 py-2.5 hidden lg:table-cell tabular-nums whitespace-nowrap">
-              <template v-if="row.before && row.after && row.before.projected_close !== row.after.projected_close">
-                <span class="text-surface-400">{{ day(row.before.projected_close) }} to</span><br />
-                {{ day(row.after.projected_close) }}
-              </template>
-              <template v-else>{{ day((row.after ?? row.before)!.projected_close) }}</template>
-            </td>
-            <td class="px-3 py-2.5 hidden lg:table-cell text-right tabular-nums whitespace-nowrap">
-              <template v-if="row.before && row.after && row.before.amount !== row.after.amount">
-                <span class="text-surface-400">{{ money(row.before.amount, currency) }} to</span><br />
-                {{ money(row.after.amount, currency) }}
-              </template>
-              <template v-else>{{ money((row.after ?? row.before)!.amount, currency) }}</template>
-            </td>
-            <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap text-surface-50">
-              {{ signedMoney(row.period_effect, currency) }}
-            </td>
-          </tr>
-          <tr v-if="openId === row.opportunity_id" :id="`detail-${row.opportunity_id}`" class="bg-accent-500/10">
-            <td colspan="6" class="px-3 pb-4 md:pl-9">
-              <p v-if="row.question" class="text-surface-50 font-medium">Ask {{ row.owner || 'the owner' }}: {{ row.question }}</p>
-              <ul v-if="row.evidence.length" class="mt-2 space-y-1">
-                <li v-for="fact in row.evidence" :key="fact">{{ fact }}</li>
-              </ul>
-              <p v-else class="mt-2">Nothing differs between the two exports.</p>
-              <p class="mt-2 text-surface-400">{{ row.opportunity_id }}</p>
-              <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Was this worth discussing?">
-                <span class="text-surface-300">Worth discussing?</span>
-                <button
-                  v-for="worth in [true, false]"
-                  :key="String(worth)"
-                  type="button"
-                  class="px-3 py-1 rounded-md border"
-                  :class="verdicts[row.opportunity_id] === worth
-                    ? 'border-accent-500 bg-accent-500/20 text-accent-300'
-                    : 'border-surface-600 text-surface-200 hover:bg-surface-800'"
-                  :aria-pressed="verdicts[row.opportunity_id] === worth"
-                  :disabled="saving"
-                  @click="answer(row.opportunity_id, worth)"
-                >
-                  {{ worth ? 'Yes' : 'No' }}
-                </button>
-              </div>
-            </td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
-  </div>
+        <tr v-if="inline && selected === row.opportunity_id" class="border-b border-line bg-tint">
+          <td colspan="5" class="px-4 pb-6 pt-2 sm:px-6"><slot name="detail" :row="row" /></td>
+        </tr>
+      </template>
+    </tbody>
+  </table>
 </template>

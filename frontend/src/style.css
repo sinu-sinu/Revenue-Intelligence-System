@@ -2,84 +2,114 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Lets the browser draw date pickers and menus dark */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+
+  --paper: 255 255 255;
+  --mist: 233 239 235;
+  --tint: 225 237 231;
+  --line: 213 222 217;
+  --control: 126 145 137;
+  --ink: 19 35 31;
+  --ink-soft: 81 98 92;
+
+  --band: 14 42 37;
+  --band-raised: 27 63 56;
+  --band-line: 60 106 95;
+  --band-text: 255 255 255;
+  --band-soft: 169 194 185;
+  --band-total: 207 224 216;
+
+  /* Movement. Checked for contrast and color blindness on paper, tint and band. */
+  --up: 26 100 168;
+  --down: 181 60 37;
+  --up-band: 92 159 222;
+  --down-band: 224 112 90;
 }
 
-/* Base dark theme */
 @layer base {
   body {
-    @apply bg-surface-950 text-surface-100 antialiased font-sans;
+    @apply bg-mist text-ink font-sans text-base antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1 {
+    @apply text-display font-semibold;
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  h2 {
+    @apply text-lg font-semibold;
+    font-stretch: 106%;
+  }
+
+  th,
+  td {
+    @apply p-0;
+  }
+
+  th {
+    @apply text-sm font-medium text-ink-soft text-left;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-up;
+  }
+
+  .on-band :focus-visible {
+    @apply outline-band-text;
   }
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0f172a;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
-
-@layer utilities {
-  .card-dark {
-    @apply bg-surface-900 border border-surface-800 rounded-lg;
+@layer components {
+  .sheet {
+    @apply bg-paper rounded-sheet;
   }
-}
 
-/* Data/mono styling */
-.data-value {
-  @apply font-mono font-medium tracking-tight;
-}
+  .field {
+    @apply h-9 rounded-control border border-control bg-paper px-3 text-sm text-ink;
+  }
 
-/* Select dropdown styling */
-select {
-  @apply appearance-none cursor-pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1rem;
-  padding-right: 2.5rem;
-}
+  .on-band .field {
+    @apply border-band-line bg-band-raised text-band-text;
+    color-scheme: dark;
+  }
 
-select:focus {
-  @apply outline-none ring-2 ring-accent-500/50 border-accent-500;
-}
+  select.field {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237e9189' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-size: 1rem;
+  }
 
-/* Checkbox styling for multiselect */
-select[multiple] {
-  background-image: none;
-  padding-right: 0.75rem;
-}
+  .btn {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border border-control px-3 text-sm font-medium text-ink transition-colors duration-100 hover:bg-tint;
+  }
 
-select[multiple] option {
-  @apply px-3 py-2 cursor-pointer;
-}
+  .btn:disabled {
+    @apply cursor-default border-line text-ink-soft hover:bg-transparent;
+  }
 
-select[multiple] option:checked {
-  @apply bg-accent-600 text-white;
-}
+  .btn[aria-pressed='true'] {
+    @apply border-ink bg-ink text-paper;
+  }
 
-:focus-visible {
-  @apply outline outline-2 outline-offset-2 outline-accent-400;
+  .on-band .btn {
+    @apply border-band-text bg-band-text text-band hover:bg-band-total;
+  }
+
+  .link {
+    @apply underline decoration-control underline-offset-2 hover:decoration-ink;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }

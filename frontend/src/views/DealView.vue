@@ -1,45 +1,36 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import DealDetailComponent from '@/components/deals/DealDetail.vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { ArrowLeftIcon } from '@heroicons/vue/20/solid'
+import DealDetail from '@/components/deals/DealDetail.vue'
+import Notice from '@/components/layout/Notice.vue'
+import PageBand from '@/components/layout/PageBand.vue'
 import { useDeal } from '@/composables/useDeals'
 import { errorText } from '@/format'
-import { ArrowLeftIcon } from '@heroicons/vue/24/solid'
 
 const route = useRoute()
-const router = useRouter()
+const { data: deal, error } = useDeal(computed(() => route.params.id as string))
 
-const dealId = computed(() => route.params.id as string)
-const { data: deal, isLoading, error } = useDeal(dealId)
-
-function goBack() {
-  router.back()
-}
+// Set when the reader came from the list, so its filters survive the trip back.
+const back = computed(() => {
+  const previous = window.history.state?.back
+  return typeof previous === 'string' && previous.startsWith('/risk') ? previous : '/risk'
+})
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Back Button -->
-    <button
-      @click="goBack"
-      class="inline-flex items-center gap-2 text-surface-400 hover:text-surface-200 transition-colors text-sm font-medium"
-    >
-      <ArrowLeftIcon class="w-4 h-4" />
-      <span>Back</span>
-    </button>
-
-    <!-- Loading -->
-    <div v-if="isLoading" class="flex items-center justify-center h-64">
-      <div class="w-10 h-10 border-4 border-accent-500 rounded-full border-t-transparent animate-spin"></div>
-    </div>
-
-    <!-- Error -->
-    <div v-else-if="error" class="card-dark p-6 border-rose-500/30">
-      <h2 class="text-lg font-semibold text-rose-400">Error Loading Deal</h2>
-      <p class="text-surface-400 mt-2 text-sm">{{ errorText(error) }}</p>
-    </div>
-
-    <!-- Deal Detail -->
-    <DealDetailComponent v-else-if="deal" :deal="deal" />
+  <PageBand>
+    <template #title>{{ deal ? (deal.account === 'Unknown' ? 'No account' : deal.account) : 'Deal' }}</template>
+    <p v-if="deal" class="mt-3 text-band-soft">
+      {{ deal.product }}, owned by {{ deal.sales_agent }}. Deal {{ deal.opportunity_id }}, stage {{ deal.deal_stage }}.
+    </p>
+    <RouterLink :to="back" class="mt-5 inline-flex items-center gap-1.5 text-sm text-band-soft hover:text-band-text">
+      <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />All scored deals
+    </RouterLink>
+  </PageBand>
+  <div class="mx-auto max-w-page px-2 pb-16 pt-6 sm:px-8">
+    <Notice v-if="error" role="alert" class="sheet p-5">{{ errorText(error) }}</Notice>
+    <DealDetail v-else-if="deal" :deal="deal" />
+    <p v-else class="px-2 text-ink-soft">Loading deal</p>
   </div>
 </template>

@@ -43,6 +43,18 @@ Copies are kept in `data/snapshots/`, which Git and Docker images ignore. To rem
 
 The Sandbox pages show an older experiment: rule-based scores and a simulated forecast on 2016–2017 sample deals. Do not use them to commit revenue or judge a rep.
 
+**Scored deals** lists the 1,589 sample deals in the Engaging stage, with filters for level, account, owner, product and score.
+
+![Scored deals](docs/screenshots/risk-dashboard.png)
+
+**Deal detail** shows the rules that raised one deal's score.
+
+![Deal detail](docs/screenshots/deal-detail.png)
+
+**Forecast** simulates sales over 4 to 26 weeks. How often real sales land inside its range is unknown.
+
+![Forecast](docs/screenshots/forecast.png)
+
 A dated backtest found no reason to replace the rules with a trained model. It asked which open deals would be won within 28 days, using only what was known at each weekly cutoff:
 
 | Held-out quarter | Brier, best simple baseline | Brier, LightGBM |
@@ -53,6 +65,15 @@ A dated backtest found no reason to replace the rules with a trained model. It a
 Lower is better. To repeat it, run `python -m models.evaluation.backtest`. Details are in [the report](experiments/backtest/report.json).
 
 The older scripts in `models/training/` leak future outcomes into their features. Their metrics are not valid.
+
+## Interface rules
+
+Colors, type sizes and corner radii live in `frontend/src/style.css` and `frontend/tailwind.config.js`. Tailwind's default palette is switched off, so new screens can only use these tokens.
+
+- Blue means money entering the period and rust means money leaving it. Nothing else uses them, except the blue focus outline. Won deals stay neutral.
+- On a date line, a hollow dot is the old close date and a solid dot is the new one.
+- Every page opens with `PageBand`, and its headline states the result where there is one.
+- Warnings use `Notice`, tables sit on a `.sheet`, and buttons and inputs use `.btn` and `.field`.
 
 ## Check your changes
 

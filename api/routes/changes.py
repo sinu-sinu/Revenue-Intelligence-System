@@ -44,6 +44,8 @@ class ImportResult(BaseModel):
 
 
 class Side(BaseModel):
+    owner: str
+    currency: str
     amount: Optional[float]
     projected_close: Optional[date]
     stage: str
@@ -104,6 +106,8 @@ def _snapshot(info: SnapshotInfo) -> Snapshot:
 
 def _side(deal) -> Optional[Side]:
     return deal and Side(
+        owner=deal.owner,
+        currency=deal.currency,
         amount=deal.amount,
         projected_close=deal.projected_close,
         stage=deal.stage,

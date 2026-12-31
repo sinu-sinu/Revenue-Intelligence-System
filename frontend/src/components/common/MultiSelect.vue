@@ -1,156 +1,88 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { ChevronDownIcon, XMarkIcon, CheckIcon } from '@heroicons/vue/24/solid'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { CheckIcon } from '@heroicons/vue/20/solid'
 
-const props = defineProps<{
-  modelValue: string[]
-  options: string[]
-  label: string
-  placeholder?: string
-}>()
-
-const emit = defineEmits<{
-  'update:modelValue': [value: string[]]
-}>()
+const props = defineProps<{ options: string[]; label: string; placeholder: string }>()
+const selected = defineModel<string[]>({ required: true })
 
 const isOpen = ref(false)
-const dropdownRef = ref<HTMLDivElement>()
-const triggerRef = ref<HTMLButtonElement>()
+const search = ref('')
+const root = ref<HTMLDivElement>()
+const trigger = ref<HTMLButtonElement>()
+const searchBox = ref<HTMLInputElement>()
 
-const selectedItems = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
+const searchable = computed(() => props.options.length > 10)
+const shown = computed(() =>
+  props.options.filter((o) => o.toLowerCase().includes(search.value.trim().toLowerCase())),
+)
+const summary = computed(() => {
+  if (!selected.value.length) return props.placeholder
+  return selected.value.length < 3 ? selected.value.join(', ') : `${selected.value.length} selected`
 })
 
-function toggleOption(option: string) {
-  const index = selectedItems.value.indexOf(option)
-  if (index === -1) {
-    selectedItems.value = [...selectedItems.value, option]
-  } else {
-    selectedItems.value = selectedItems.value.filter(item => item !== option)
-  }
+async function toggleMenu() {
+  isOpen.value = !isOpen.value
+  search.value = ''
+  await nextTick()
+  if (isOpen.value) searchBox.value?.focus()
 }
-
-function removeItem(option: string) {
-  selectedItems.value = selectedItems.value.filter(item => item !== option)
+function toggle(option: string) {
+  selected.value = selected.value.includes(option)
+    ? selected.value.filter((o) => o !== option)
+    : [...selected.value, option]
 }
-
-function clearAll() {
-  selectedItems.value = []
-}
-
-function isSelected(option: string) {
-  return selectedItems.value.includes(option)
-}
-
-function handleClickOutside(event: MouseEvent) {
-  if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
-    isOpen.value = false
-  }
-}
-
 function close() {
   if (!isOpen.value) return
   isOpen.value = false
-  triggerRef.value?.focus()
+  trigger.value?.focus()
 }
-
 // Tabbing out closes the menu. A null target means the window lost focus, or a click
-// landed on something that cannot take focus. handleClickOutside covers clicks.
+// landed on something that cannot take focus. onOutsideClick covers clicks.
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget as Node | null
-  if (next && !dropdownRef.value?.contains(next)) isOpen.value = false
+  if (next && !root.value?.contains(next)) isOpen.value = false
 }
-
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-})
+function onOutsideClick(event: MouseEvent) {
+  if (!root.value?.contains(event.target as Node)) isOpen.value = false
+}
+onMounted(() => document.addEventListener('click', onOutsideClick))
+onUnmounted(() => document.removeEventListener('click', onOutsideClick))
 </script>
 
 <template>
-  <div ref="dropdownRef" class="relative" @keydown.esc="close" @focusout="onFocusOut">
-    <span class="block text-xs font-medium text-surface-400 mb-2">{{ label }}</span>
-
-    <!-- Trigger Button -->
+  <div ref="root" class="relative" @keydown.esc="close" @focusout="onFocusOut">
+    <span class="mb-1 block text-sm text-ink-soft">{{ label }}</span>
     <button
+      ref="trigger"
       type="button"
-      ref="triggerRef"
-      :aria-label="`${label}: ${selectedItems.length ? `${selectedItems.length} selected` : placeholder || 'none selected'}`"
+      class="field flex w-full items-center justify-between gap-2 text-left"
+      :aria-label="`${label}: ${summary}`"
       :aria-expanded="isOpen"
-      @click="isOpen = !isOpen"
-      class="w-full flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-800/50 border border-surface-700 rounded-xl text-left text-sm text-surface-200 hover:border-surface-600 focus:outline-none focus:ring-2 focus:ring-accent-500/50 focus:border-accent-500 transition-all"
+      @click="toggleMenu"
     >
-      <span v-if="selectedItems.length === 0" class="text-surface-500">
-        {{ placeholder || 'Select...' }}
-      </span>
-      <span v-else class="truncate">
-        {{ selectedItems.length }} selected
-      </span>
-      <ChevronDownIcon
-        :class="['w-4 h-4 text-surface-400 transition-transform', isOpen ? 'rotate-180' : '']"
-      />
+      <span class="truncate" :class="!selected.length && 'text-ink-soft'">{{ summary }}</span>
+      <svg viewBox="0 0 24 24" class="h-4 w-4 flex-shrink-0 text-control" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
 
-    <!-- Selected Tags -->
-    <div v-if="selectedItems.length > 0" class="flex flex-wrap gap-1.5 mt-2">
-      <span
-        v-for="item in selectedItems.slice(0, 3)"
-        :key="item"
-        class="inline-flex items-center gap-1 px-2 py-0.5 bg-accent-500/20 text-accent-400 text-xs rounded-lg"
-      >
-        {{ item }}
-        <button type="button" :aria-label="`Remove ${item}`" @click.stop="removeItem(item)" class="hover:text-accent-300">
-          <XMarkIcon class="w-3 h-3" />
-        </button>
-      </span>
-      <span v-if="selectedItems.length > 3" class="text-xs text-surface-500 self-center">
-        +{{ selectedItems.length - 3 }} more
-      </span>
-      <button
-        v-if="selectedItems.length > 0"
-        @click.stop="clearAll"
-        class="text-xs text-surface-500 hover:text-surface-300 ml-1"
-      >
-        Clear
-      </button>
-    </div>
-
-    <!-- Dropdown -->
-    <div
-      v-if="isOpen"
-      class="absolute z-[100] w-full mt-2 bg-surface-800 border border-surface-700 rounded-xl shadow-lg overflow-hidden"
-    >
-      <div class="max-h-48 overflow-y-auto">
+    <div v-if="isOpen" class="absolute z-20 mt-1 w-full min-w-[14rem] rounded-control border border-control bg-paper p-1 shadow-[0_8px_24px_rgb(var(--ink)/0.16)]">
+      <input v-if="searchable" ref="searchBox" v-model="search" type="search" class="field mb-1 w-full" :aria-label="`Search ${label.toLowerCase()}`" placeholder="Search" />
+      <div class="max-h-60 overflow-y-auto">
         <button
-          v-for="option in options"
+          v-for="option in shown"
           :key="option"
           type="button"
-          :aria-pressed="isSelected(option)"
-          @click="toggleOption(option)"
-          :class="[
-            'w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors',
-            isSelected(option)
-              ? 'bg-accent-500/10 text-accent-400'
-              : 'text-surface-300 hover:bg-surface-700/50'
-          ]"
+          class="flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-sm hover:bg-tint"
+          :aria-pressed="selected.includes(option)"
+          @click="toggle(option)"
         >
-          <div
-            :class="[
-              'w-4 h-4 rounded border flex items-center justify-center flex-shrink-0',
-              isSelected(option)
-                ? 'bg-accent-500 border-accent-500'
-                : 'border-surface-600'
-            ]"
-          >
-            <CheckIcon v-if="isSelected(option)" class="w-3 h-3 text-surface-950" />
-          </div>
+          <CheckIcon class="h-4 w-4 flex-shrink-0" :class="!selected.includes(option) && 'invisible'" aria-hidden="true" />
           <span class="truncate">{{ option }}</span>
         </button>
+        <p v-if="!shown.length" class="px-2 py-1.5 text-sm text-ink-soft">No match for "{{ search }}"</p>
       </div>
+      <button v-if="selected.length" type="button" class="mt-1 w-full rounded-[3px] border-t border-line px-2 py-1.5 text-left text-sm hover:bg-tint" @click="selected = []">
+        Clear {{ label.toLowerCase() }}
+      </button>
     </div>
   </div>
 </template>

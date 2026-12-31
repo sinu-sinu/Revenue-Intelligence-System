@@ -1,157 +1,102 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import MetricCard from '@/components/common/MetricCard.vue'
+import { computed, ref } from 'vue'
 import ForecastChart from '@/components/forecast/ForecastChart.vue'
+import Notice from '@/components/layout/Notice.vue'
+import PageBand from '@/components/layout/PageBand.vue'
 import { useForecast } from '@/composables/useForecast'
 import type { ForecastRequest } from '@/api/types'
-import { errorText } from '@/format'
-import {
-  ChartBarIcon,
-  CheckBadgeIcon,
-  ArrowTrendingUpIcon,
-  DocumentTextIcon,
-  CalendarDaysIcon,
-} from '@heroicons/vue/24/solid'
+import { errorText, money } from '@/format'
 
 const horizonWeeks = ref(12)
-
-const request = computed<ForecastRequest>(() => ({
-  horizon_weeks: horizonWeeks.value,
-  period: 'week',
-}))
-
+const request = computed<ForecastRequest>(() => ({ horizon_weeks: horizonWeeks.value, period: 'week' }))
 const { data: forecast, isLoading, error } = useForecast(request)
 
-function formatCurrency(value: number): string {
-  if (value >= 1000000) {
-    return `$${(value / 1000000).toFixed(1)}M`
-  }
-  if (value >= 1000) {
-    return `$${(value / 1000).toFixed(0)}K`
-  }
-  return `$${value.toFixed(0)}`
-}
+const short = (value: number) =>
+  !value ? '$0' : value >= 1e6 ? `$${(value / 1e6).toFixed(2)}M` : `$${Math.round(value / 1000).toLocaleString('en-US')}K`
+const whole = (value: number) => money(Math.round(value), 'USD')
+const weeks = computed(() => Math.round((forecast.value?.summary.horizon_days ?? 0) / 7))
+const largest = computed(() =>
+  [...(forecast.value?.deal_forecasts ?? [])].sort((a, b) => b.expected_value - a.expected_value).slice(0, 10),
+)
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-4">
-      <div>
-        <h1 class="text-3xl font-semibold text-surface-50 tracking-tight">Simulated forecast</h1>
-        <p class="mt-2 text-surface-400">Simulated sales at list price over the selected period</p>
-      </div>
-      <div class="flex items-center gap-3">
-        <CalendarDaysIcon class="w-5 h-5 text-surface-500 flex-shrink-0" />
-        <select
-          aria-label="Forecast horizon"
-          v-model.number="horizonWeeks"
-          class="bg-surface-800 border border-surface-700 rounded-xl pl-4 pr-10 py-2.5 text-surface-200 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 appearance-none bg-no-repeat bg-right"
-          style="background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2394a3b8%27 stroke-width=%272%27%3e%3cpath d=%27M6 9l6 6 6-6%27/%3e%3c/svg%3e'); background-size: 1.25rem; background-position: right 0.75rem center;"
-        >
-          <option :value="4">4 weeks</option>
-          <option :value="8">8 weeks</option>
-          <option :value="12">12 weeks</option>
-          <option :value="26">26 weeks</option>
-        </select>
-      </div>
-    </div>
+  <PageBand>
+    <template #title>
+      <template v-if="forecast?.summary.total_deals">Simulated sales reach {{ short(forecast.summary.p50_forecast) }} in {{ weeks }} weeks</template>
+      <template v-else>Simulated forecast</template>
+    </template>
+    <p v-if="forecast?.summary.total_deals" class="mt-3 max-w-prose text-band-soft">
+      The middle 80% of {{ forecast.summary.simulation_runs.toLocaleString('en-US') }} runs fall between
+      {{ short(forecast.summary.p10_forecast) }} and {{ short(forecast.summary.p90_forecast) }}. How often real sales land in that range is unknown.
+    </p>
+    <label class="mt-6 inline-block text-sm">
+      <span class="mb-1 block text-band-soft">Forecast horizon</span>
+      <select v-model.number="horizonWeeks" class="field">
+        <option v-for="n in [4, 8, 12, 26]" :key="n" :value="n">{{ n }} weeks</option>
+      </select>
+    </label>
+  </PageBand>
 
-    <!-- Loading -->
-    <div v-if="isLoading" class="flex items-center justify-center h-64">
-      <div class="w-10 h-10 border-4 border-accent-500 rounded-full border-t-transparent animate-spin"></div>
-    </div>
-
-    <!-- Error -->
-    <div v-else-if="error" class="card-dark p-6 border-rose-500/30">
-      <h2 class="text-lg font-semibold text-rose-400">Error Loading Forecast</h2>
-      <p class="text-surface-400 mt-2 text-sm">{{ errorText(error) }}</p>
-    </div>
-
-    <!-- Forecast Content -->
+  <div class="mx-auto max-w-page space-y-6 px-2 pb-16 pt-6 sm:px-8">
+    <Notice v-if="error" role="alert" class="sheet p-5">{{ errorText(error) }}</Notice>
+    <p v-else-if="isLoading" class="px-2 text-ink-soft">Running the simulation</p>
+    <p v-else-if="forecast && !forecast.periods.length" class="sheet p-6">There are no deals to simulate.</p>
     <template v-else-if="forecast">
-      <!-- Summary Metrics -->
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-        <MetricCard
-          label="List value" format="currency"
-          :value="forecast.summary.total_pipeline"
-          :icon="ChartBarIcon"
-          variant="accent"
-        />
-        <MetricCard
-          label="Median forecast" format="currency"
-          :value="forecast.summary.p50_forecast"
-          :icon="CheckBadgeIcon"
-          variant="success"
-        />
-        <MetricCard
-          label="P10-P90 Range"
-          :value="`${formatCurrency(forecast.summary.p10_forecast)}-${formatCurrency(forecast.summary.p90_forecast)}`"
-          :icon="ArrowTrendingUpIcon"
-          variant="warning"
-        />
-        <MetricCard
-          label="Engaging deals"
-          :value="forecast.summary.total_deals"
-          :icon="DocumentTextIcon"
-          variant="accent"
-        />
-      </div>
-
-      <!-- Forecast Chart -->
-      <div class="card-dark p-6">
-        <h2 class="text-lg font-semibold text-surface-50 mb-4">Cumulative simulated sales</h2>
-        <ForecastChart :periods="forecast.periods" />
-        <p class="text-xs text-surface-500 mt-4 text-center font-mono">
-          {{ forecast.summary.simulation_runs.toLocaleString('en-US') }} simulated runs. How often real sales land inside this range is unknown.
-        </p>
-      </div>
-
-      <!-- Forecast Breakdown -->
-      <div class="card-dark p-6 overflow-hidden">
-        <h2 class="text-lg font-semibold text-surface-50 mb-4">Cumulative totals</h2>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-surface-800">
-            <thead class="bg-surface-800/50">
+      <section class="sheet grid gap-x-10 gap-y-8 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="min-w-0">
+          <h2 class="mb-3">Cumulative simulated sales</h2>
+          <ForecastChart :periods="forecast.periods" />
+        </div>
+        <div class="max-h-[25rem] overflow-y-auto" tabindex="0" role="region" aria-label="Totals by week">
+          <table class="w-full text-right text-sm">
+            <thead class="sticky top-0 bg-paper">
               <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-surface-400 uppercase">Period</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold text-surface-400 uppercase">P10 (Pessimistic)</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold text-surface-400 uppercase">P50 (Median)</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold text-surface-400 uppercase">P90 (Optimistic)</th>
+                <th scope="col" class="pb-2">Week</th>
+                <th scope="col" class="pb-2 text-right">Low (P10)</th>
+                <th scope="col" class="pb-2 text-right">Median</th>
+                <th scope="col" class="pb-2 text-right">High (P90)</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-800/50">
-              <tr v-for="period in forecast.periods" :key="period.period" class="hover:bg-surface-800/30 transition-colors">
-                <td class="px-4 py-3 text-sm text-surface-200 font-medium">{{ period.period }}</td>
-                <td class="px-4 py-3 text-sm text-rose-400 text-right font-mono">{{ formatCurrency(period.p10) }}</td>
-                <td class="px-4 py-3 text-sm text-accent-400 text-right font-mono font-semibold">{{ formatCurrency(period.p50) }}</td>
-                <td class="px-4 py-3 text-sm text-emerald-400 text-right font-mono">{{ formatCurrency(period.p90) }}</td>
+            <tbody>
+              <tr v-for="p in forecast.periods" :key="p.period" class="border-t border-line">
+                <th scope="row" class="whitespace-nowrap py-1.5 font-normal">{{ p.period }}</th>
+                <td class="py-1.5 text-ink-soft">{{ short(p.p10) }}</td>
+                <td class="py-1.5 font-semibold">{{ short(p.p50) }}</td>
+                <td class="py-1.5 text-ink-soft">{{ short(p.p90) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- Top Contributing Deals -->
-      <div class="card-dark p-6">
-        <h2 class="text-lg font-semibold text-surface-50 mb-4">Largest weighted deals across all dates</h2>
-        <div class="space-y-3">
-          <div
-            v-for="deal in [...forecast.deal_forecasts].sort((a, b) => b.expected_value - a.expected_value).slice(0, 10)"
-            :key="deal.opportunity_id"
-            class="flex items-center justify-between p-4 bg-surface-800/30 rounded-xl hover:bg-surface-800/50 transition-colors border border-surface-800"
-          >
-            <div>
-              <p class="text-surface-100 font-medium">{{ deal.account }}</p>
-              <p class="text-sm text-surface-500">{{ deal.product }}</p>
-            </div>
-            <div class="text-right">
-              <p class="text-accent-400 font-semibold font-mono">{{ formatCurrency(deal.expected_value) }}</p>
-              <p class="text-sm text-surface-500 font-mono">{{ (deal.win_probability * 100).toFixed(0) }}% x {{ formatCurrency(deal.product_sales_price) }}</p>
-            </div>
-          </div>
+      <section class="sheet p-4 sm:p-6">
+        <h2>Largest weighted deals, any close date</h2>
+        <div class="overflow-x-auto">
+          <table class="mt-2 w-full text-sm" aria-label="Largest weighted deals">
+            <thead>
+              <tr class="border-b border-line">
+                <th scope="col" class="py-2 pr-3">Account</th>
+                <th scope="col" class="py-2 pr-3">Product</th>
+                <th scope="col" class="py-2 pr-3 text-right">Win chance</th>
+                <th scope="col" class="hidden py-2 pr-3 text-right sm:table-cell">List price</th>
+                <th scope="col" class="py-2 text-right">Weighted</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="deal in largest" :key="deal.opportunity_id" class="border-b border-line">
+                <td class="py-2 pr-3">
+                  <RouterLink :to="`/deals/${deal.opportunity_id}`" class="link">{{ deal.account === 'Unknown' ? deal.opportunity_id : deal.account }}</RouterLink>
+                </td>
+                <td class="whitespace-nowrap py-2 pr-3">{{ deal.product }}</td>
+                <td class="py-2 pr-3 text-right">{{ (deal.win_probability * 100).toFixed(0) }}%</td>
+                <td class="hidden py-2 pr-3 text-right sm:table-cell">{{ whole(deal.product_sales_price) }}</td>
+                <td class="py-2 text-right font-semibold">{{ whole(deal.expected_value) }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
     </template>
   </div>
 </template>

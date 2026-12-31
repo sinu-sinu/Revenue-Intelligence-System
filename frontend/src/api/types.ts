@@ -115,7 +115,7 @@ export const categoryLabels = {
   won: 'Won',
   lost: 'Lost',
   outcome_changed: 'Closed outcome changed',
-  missing: 'Missing from later export',
+  missing: 'No longer listed',
   unexplained: 'Unexplained',
 } as const
 
@@ -130,6 +130,8 @@ export interface Snapshot {
 }
 
 export interface DealSide {
+  owner: string
+  currency: string
   amount: number | null
   projected_close: string | null
   stage: string

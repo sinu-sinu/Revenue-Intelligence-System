@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { ArrowUpTrayIcon, XMarkIcon } from '@heroicons/vue/20/solid'
 import ChangeTable from '@/components/changes/ChangeTable.vue'
+import DealPanel from '@/components/changes/DealPanel.vue'
+import Waterfall from '@/components/changes/Waterfall.vue'
+import Notice from '@/components/layout/Notice.vue'
+import PageBand from '@/components/layout/PageBand.vue'
 import { useChanges, useImport, useSnapshots, useVerdict } from '@/composables/useChanges'
-import { categoryLabels, type ChangesRequest, type Snapshot } from '@/api/types'
-import { day, errorText, money, signedMoney } from '@/format'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { categoryLabels, type ChangeCategory, type ChangeReport, type ChangesRequest } from '@/api/types'
+import { day, errorText, money } from '@/format'
+import { periodName, suggestedPeriods } from '@/periods'
 
-type List = 'review' | 'largest' | 'changes'
+type List = 'review' | 'changes' | 'largest'
 
 const { data: snapshots, error: snapshotsError } = useSnapshots()
 
@@ -13,9 +20,7 @@ const earlier = ref('')
 const later = ref('')
 const start = ref('')
 const end = ref('')
-const currency = ref('')
-const list = ref<List>('review')
-const owner = ref('')
+const customPeriod = ref(false)
 
 // Blank values let the server choose: the newest two exports and the later one's quarter.
 const request = computed<ChangesRequest>(() => ({
@@ -24,26 +29,93 @@ const request = computed<ChangesRequest>(() => ({
   ...(start.value && end.value ? { start: start.value, end: end.value } : {}),
 }))
 const canCompare = computed(() => (snapshots.value?.length ?? 0) > 1)
-const { data: report, error, isFetching } = useChanges(request, canCompare)
+const { data, error, isFetching } = useChanges(request, canCompare)
+// A rejected period returns no report. Keep the last one, so the dates stay editable.
+const report = shallowRef<ChangeReport>()
+watch(data, (value) => { if (value) report.value = value }, { immediate: true })
+const problem = computed(() => snapshotsError.value || error.value)
 
+const currency = ref('')
 const current = computed(
   () => report.value?.currencies.find((c) => c.currency === currency.value)
     // Start with the currency holding the most open pipeline.
     ?? [...(report.value?.currencies ?? [])].sort((a, b) => b.opening + b.closing - a.opening - a.closing)[0],
 )
-const owners = computed(() =>
-  [...new Set((current.value?.changes ?? []).map((c) => c.owner).filter(Boolean))].sort(),
-)
-const rows = computed(() =>
-  (current.value?.[list.value] ?? []).filter((c) => !owner.value || c.owner === owner.value),
-)
+
+const period = computed(() => report.value && { start: report.value.period_start, end: report.value.period_end })
+const key = (p: { start: string; end: string }) => `${p.start}/${p.end}`
+const periods = computed(() => {
+  if (!report.value || !period.value) return []
+  const options = suggestedPeriods(report.value.later.as_of)
+  return options.some((p) => key(p) === key(period.value!)) ? options : [period.value, ...options]
+})
+function choosePeriod(value: string) {
+  customPeriod.value = value === 'custom'
+  if (customPeriod.value) {
+    start.value = period.value!.start
+    end.value = period.value!.end
+  } else {
+    [start.value, end.value] = value.split('/')
+  }
+}
+
+const headline = computed(() => {
+  const change = current.value!.closing - current.value!.opening
+  const name = periodName(period.value!)
+  if (!change) return `${name} pipeline did not change`
+  return `${name} pipeline ${change < 0 ? 'fell' : 'rose'} ${money(Math.abs(change), current.value!.currency)}`
+})
 const gaps = computed(() => {
   const g = current.value?.data_gaps
-  if (!g) return []
-  return ([['amount', 'amount'], ['projected_close', 'projected close'], ['owner', 'owner']] as const)
-    .filter(([key]) => g[key])
-    .map(([key, name]) => `${g[key]} open ${g[key] === 1 ? 'deal has' : 'deals have'} no ${name}`)
+  if (!g) return ''
+  const parts = ([['amount', 'amount'], ['projected_close', 'close date'], ['owner', 'owner']] as const)
+    .filter(([field]) => g[field])
+    .map(([field, name]) => `${g[field]} open ${g[field] === 1 ? 'deal has' : 'deals have'} no ${name}`)
+  return parts.join(', ').replace(/, ([^,]*)$/, ' and $1')
 })
+const daysOld = computed(() =>
+  report.value ? Math.floor((Date.now() - Date.parse(report.value.later.as_of)) / 86_400_000) : 0,
+)
+
+// The deal list
+const list = ref<List>('review')
+const owner = ref('')
+const category = ref<ChangeCategory | null>(null)
+const selected = ref<string | null>(null)
+const wide = useMediaQuery('(min-width: 1100px)')
+
+const lists = computed(() => [
+  { key: 'review' as const, label: 'Review first', count: current.value!.review.length },
+  { key: 'changes' as const, label: 'All changes', count: current.value!.changes.length },
+  { key: 'largest' as const, label: 'Largest open deals', count: current.value!.largest.length },
+])
+const owners = computed(() =>
+  [...new Set([...(current.value?.changes ?? []), ...(current.value?.largest ?? [])].map((c) => c.owner).filter(Boolean))].sort(),
+)
+const rows = computed(() =>
+  (current.value?.[list.value] ?? []).filter(
+    (c) => (!owner.value || c.owner === owner.value) && (!category.value || c.categories.includes(category.value)),
+  ),
+)
+const emptyList = computed(() => {
+  if (owner.value) return `No deals in this list belong to ${owner.value}.`
+  return list.value === 'largest' ? 'The later export has no open deals.' : 'No open deals changed between these exports.'
+})
+const open = computed(() => rows.value.find((r) => r.opportunity_id === selected.value))
+
+// Picking a bar in the chart means "show me those deals", wherever they are listed.
+watch(category, (value) => { if (value) list.value = 'changes' })
+watch([rows, wide], () => {
+  if (!open.value) selected.value = wide.value ? rows.value[0]?.opportunity_id ?? null : null
+}, { immediate: true })
+watch(() => current.value?.currency, () => { owner.value = ''; category.value = null })
+watch(() => current.value?.bridge, (bridge) => {
+  if (category.value && !bridge?.some((b) => b.category === category.value)) category.value = null
+})
+function chooseList(value: List) {
+  category.value = null
+  list.value = value
+}
 
 function tally(name: 'review' | 'largest') {
   const answers = (current.value?.[name] ?? [])
@@ -52,38 +124,6 @@ function tally(name: 'review' | 'largest') {
   return { yes: answers.filter(Boolean).length, answered: answers.length }
 }
 const tallies = computed(() => ({ review: tally('review'), largest: tally('largest') }))
-
-const lists = computed(() => [
-  { key: 'review' as const, label: `Review first (${current.value?.review.length ?? 0})` },
-  { key: 'changes' as const, label: `All changes (${current.value?.changes.length ?? 0})` },
-  { key: 'largest' as const, label: `Largest open deals (${current.value?.largest.length ?? 0})` },
-])
-
-const importer = useImport()
-const importMessage = ref('')
-const importProblems = ref<string[]>([])
-const fileInput = ref<HTMLInputElement>()
-
-async function onFiles(event: Event) {
-  const files = [...((event.target as HTMLInputElement).files ?? [])]
-  importProblems.value = []
-  const done: string[] = []
-  for (const file of files) {
-    try {
-      const { snapshot, created } = await importer.mutateAsync(file)
-      done.push(`${file.name}: ${created ? `imported ${snapshot.rows} deals` : 'already imported'}.`)
-    } catch (e: any) {
-      importProblems.value.push(`${file.name}: ${errorText(e)}`, ...(e.response?.data?.detail?.problems ?? []))
-    }
-  }
-  importMessage.value = done.join(' ')
-  if (done.length) {
-    earlier.value = ''
-    later.value = ''
-  }
-  // Clear it, so choosing a corrected file with the same name fires again.
-  if (fileInput.value) fileInput.value.value = ''
-}
 
 const verdict = useVerdict()
 function saveVerdict(id: string, worth: boolean | null) {
@@ -95,173 +135,187 @@ function saveVerdict(id: string, worth: boolean | null) {
   })
 }
 
-function optionLabel(s: Snapshot) {
-  return `${day(s.as_of)} (${s.rows} deals)`
+const importer = useImport()
+const imported = ref<string[]>([])
+const importProblems = ref<string[]>([])
+async function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  imported.value = []
+  importProblems.value = []
+  for (const file of [...(input.files ?? [])]) {
+    try {
+      const { snapshot, created } = await importer.mutateAsync(file)
+      imported.value.push(created ? `Imported ${snapshot.rows} deals from ${file.name}.` : `${file.name} was already imported.`)
+    } catch (e: any) {
+      importProblems.value.push(`${file.name}: ${errorText(e)}`, ...(e.response?.data?.detail?.problems ?? []))
+    }
+  }
+  if (imported.value.length) {
+    earlier.value = later.value = start.value = end.value = ''
+    customPeriod.value = false
+  }
+  // Clear it, so choosing a corrected file with the same name fires again.
+  input.value = ''
 }
-const daysOld = computed(() =>
-  report.value ? Math.floor((Date.now() - Date.parse(report.value.later.as_of)) / 86_400_000) : 0,
-)
-const field = 'bg-surface-900 border border-surface-700 rounded-md px-3 py-2 text-sm text-surface-100'
-const select = `${field} pr-10`
 </script>
 
 <template>
-  <div class="space-y-8">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-semibold text-surface-50">Pipeline changes</h1>
-        <p v-if="report" class="mt-1 text-surface-300">
-          {{ day(report.earlier.as_of) }} to {{ day(report.later.as_of) }}, for deals due
-          {{ day(report.period_start) }} to {{ day(report.period_end) }}
-        </p>
-        <p v-if="report?.later.sample" class="mt-1 text-amber-300">
-          Fictional sample data. Import two exports to see your own.
-        </p>
-        <p v-else-if="report" class="mt-1" :class="daysOld > 7 ? 'text-amber-300' : 'text-surface-400'">
-          Latest export is {{ daysOld === 0 ? 'from today' : `${daysOld} ${daysOld === 1 ? 'day' : 'days'} old` }}.
-        </p>
-      </div>
-      <div>
-        <label class="inline-block px-4 py-2 rounded-md bg-accent-500 text-surface-950 text-sm font-semibold cursor-pointer hover:bg-accent-400 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-400">
-          {{ importer.isPending.value ? 'Importing' : 'Import exports' }}
-          <input ref="fileInput" type="file" accept=".csv,text/csv" multiple class="sr-only" :disabled="importer.isPending.value" @change="onFiles" />
-        </label>
-        <p class="mt-1 text-xs text-surface-400 max-w-[16rem]">Anonymized CSV files only. There is no login, and copies stay on this computer.</p>
-      </div>
-    </header>
+  <PageBand>
+    <template #title>
+      <template v-if="report && current && canCompare && !problem">{{ headline }}</template>
+      <template v-else>Pipeline changes</template>
+    </template>
 
-    <div aria-live="polite">
-      <p v-if="importMessage" class="text-surface-200">{{ importMessage }}</p>
-      <div v-if="importProblems.length" class="mt-2 border border-amber-500/40 rounded-lg p-4 text-sm">
-        <ul class="space-y-1 text-amber-200">
-          <li v-for="(problem, i) in importProblems" :key="i">{{ problem }}</li>
-        </ul>
+    <p v-if="report && current && canCompare && !problem" class="mt-3 max-w-prose text-band-soft">
+      <template v-if="current.opening === current.closing">
+        Open deals due in the period total {{ money(current.closing, current.currency) }} in both exports,
+        {{ day(report.earlier.as_of) }} and {{ day(report.later.as_of) }}.
+      </template>
+      <template v-else>
+      Open deals due in the period went from {{ money(current.opening, current.currency) }} to
+      {{ money(current.closing, current.currency) }} between {{ day(report.earlier.as_of) }} and {{ day(report.later.as_of) }}.
+      </template>
+    </p>
+
+    <form v-if="report && canCompare" class="mt-6 flex flex-wrap gap-x-3 gap-y-4 text-sm" @submit.prevent>
+      <label>
+        <span class="mb-1 block text-band-soft">From export</span>
+        <select class="field" :value="earlier || report.earlier.id" @change="earlier = ($event.target as HTMLSelectElement).value">
+          <option v-for="s in snapshots" :key="s.id" :value="s.id">{{ day(s.as_of) }}</option>
+        </select>
+      </label>
+      <label>
+        <span class="mb-1 block text-band-soft">To export</span>
+        <select class="field" :value="later || report.later.id" @change="later = ($event.target as HTMLSelectElement).value">
+          <option v-for="s in snapshots" :key="s.id" :value="s.id">{{ day(s.as_of) }}</option>
+        </select>
+      </label>
+      <label>
+        <span class="mb-1 block text-band-soft">Deals due in</span>
+        <select class="field" :value="customPeriod ? 'custom' : key(period!)" @change="choosePeriod(($event.target as HTMLSelectElement).value)">
+          <option v-for="p in periods" :key="key(p)" :value="key(p)">{{ periodName(p) }}</option>
+          <option value="custom">Custom dates</option>
+        </select>
+      </label>
+      <label v-if="report.currencies.length > 1">
+        <span class="mb-1 block text-band-soft">Currency</span>
+        <select class="field" :value="current?.currency" @change="currency = ($event.target as HTMLSelectElement).value">
+          <option v-for="c in report.currencies" :key="c.currency">{{ c.currency }}</option>
+        </select>
+      </label>
+      <div v-if="customPeriod" class="flex w-full gap-3">
+        <label>
+          <span class="mb-1 block text-band-soft">First day</span>
+          <input v-model="start" type="date" class="field" />
+        </label>
+        <label>
+          <span class="mb-1 block text-band-soft">Last day</span>
+          <input v-model="end" type="date" class="field" />
+        </label>
       </div>
+    </form>
+
+    <div class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <label class="btn focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-band-text">
+        <ArrowUpTrayIcon class="h-4 w-4" aria-hidden="true" />
+        {{ importer.isPending.value ? 'Importing' : 'Import exports' }}
+        <input type="file" accept=".csv,text/csv" multiple class="sr-only" :disabled="importer.isPending.value" @change="onFiles" />
+      </label>
+      <p class="max-w-xs text-band-soft">
+        <template v-if="canCompare && report?.later.sample">You are looking at fictional deals. Import two CSV exports to replace them.</template>
+        <template v-else-if="canCompare && report">The latest export is {{ daysOld < 1 ? 'from today' : `${daysOld} ${daysOld === 1 ? 'day' : 'days'} old` }}.</template>
+        There is no login, so use anonymized files.
+      </p>
     </div>
 
-    <form class="flex flex-wrap gap-4 text-sm" @submit.prevent>
-      <label class="space-y-1">
-        <span class="block text-surface-400">Compare</span>
-        <select v-model="earlier" :class="select">
-          <option value="">Previous export</option>
-          <option v-for="s in snapshots" :key="s.id" :value="s.id">{{ optionLabel(s) }}</option>
-        </select>
-      </label>
-      <label class="space-y-1">
-        <span class="block text-surface-400">With</span>
-        <select v-model="later" :class="select">
-          <option value="">Newest export</option>
-          <option v-for="s in snapshots" :key="s.id" :value="s.id">{{ optionLabel(s) }}</option>
-        </select>
-      </label>
-      <label class="space-y-1">
-        <span class="block text-surface-400">Period start</span>
-        <input v-model="start" type="date" :class="field" />
-      </label>
-      <label class="space-y-1">
-        <span class="block text-surface-400">Period end</span>
-        <input v-model="end" type="date" :class="field" />
-      </label>
-      <label v-if="(report?.currencies.length ?? 0) > 1" class="space-y-1">
-        <span class="block text-surface-400">Currency</span>
-        <select :value="current?.currency" :class="select" @change="currency = ($event.target as HTMLSelectElement).value">
-          <option v-for="c in report!.currencies" :key="c.currency">{{ c.currency }}</option>
-        </select>
-      </label>
-    </form>
-    <p v-if="!start !== !end" class="text-sm text-amber-300">Set both dates to change the period.</p>
+    <div aria-live="polite">
+      <p v-for="line in imported" :key="line" class="mt-4 text-sm">{{ line }}</p>
+      <Notice v-if="importProblems.length" class="mt-4">
+        <ul class="space-y-1"><li v-for="(line, i) in importProblems" :key="i" class="break-words">{{ line }}</li></ul>
+      </Notice>
+    </div>
 
-    <p v-if="snapshotsError || error" role="alert" class="border border-amber-500/40 rounded-lg p-4 text-amber-200">
-      {{ errorText(snapshotsError || error) }}
-    </p>
-    <p v-else-if="snapshots && !canCompare" class="border border-surface-800 rounded-lg p-4">
-      {{ snapshots.length ? 'One export is imported. Import a second one with a different as-of date to compare them.' : 'Import two exports to compare them.' }}
-    </p>
-    <p v-else-if="!report" class="text-surface-400">Loading changes</p>
-
-    <template v-if="report && current && !error">
-      <section aria-labelledby="balance" :aria-busy="isFetching">
-        <h2 id="balance" class="text-lg font-semibold text-surface-50">Open pipeline due in the period</h2>
-        <p class="mt-1 text-xl tabular-nums text-surface-100">
-          {{ money(current.opening, current.currency) }} to {{ money(current.closing, current.currency) }}
-          <span class="text-surface-300 text-base">({{ signedMoney(current.closing - current.opening, current.currency) }})</span>
-        </p>
-        <p v-if="!current.reconciled" role="alert" class="mt-2 text-amber-300">
-          These changes do not add up to the difference. Do not use this report.
-        </p>
-        <div class="mt-3 overflow-x-auto">
-          <table class="text-sm tabular-nums w-full max-w-2xl">
-            <thead class="text-surface-400 text-left">
-              <tr>
-                <th scope="col" class="py-1.5 pr-4 font-medium">Change</th>
-                <th scope="col" class="py-1.5 px-4 font-medium text-right">Deals</th>
-                <th scope="col" class="py-1.5 px-4 font-medium text-right hidden sm:table-cell">Increases</th>
-                <th scope="col" class="py-1.5 px-4 font-medium text-right hidden sm:table-cell">Decreases</th>
-                <th scope="col" class="py-1.5 pl-4 font-medium text-right">Net</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in current.bridge" :key="row.category" class="border-t border-surface-800">
-                <th scope="row" class="py-1.5 pr-4 font-normal text-left">{{ categoryLabels[row.category] }}</th>
-                <td class="py-1.5 px-4 text-right">{{ row.deals }}</td>
-                <td class="py-1.5 px-4 text-right hidden sm:table-cell">{{ row.added ? signedMoney(row.added, current.currency) : '' }}</td>
-                <td class="py-1.5 px-4 text-right hidden sm:table-cell">{{ row.removed ? signedMoney(row.removed, current.currency) : '' }}</td>
-                <td class="py-1.5 pl-4 text-right text-surface-50">{{ signedMoney(row.net, current.currency) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-if="gaps.length" class="mt-3 text-sm text-amber-300">
-          Missing data: {{ gaps.join(', ') }}. A deal with no amount or no projected close adds nothing to these totals.
-        </p>
-      </section>
-
-      <section aria-labelledby="deals">
-        <h2 id="deals" class="text-lg font-semibold text-surface-50">Deals</h2>
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Deal list">
-            <button
-              v-for="item in lists"
-              :key="item.key"
-              type="button"
-              class="px-3 py-1.5 rounded-md text-sm border"
-              :class="list === item.key ? 'border-accent-500 bg-accent-500/20 text-accent-300' : 'border-surface-700 text-surface-300 hover:bg-surface-800'"
-              :aria-pressed="list === item.key"
-              @click="list = item.key"
-            >
-              {{ item.label }}
-            </button>
-          </div>
-          <label class="flex items-center gap-2 text-sm">
-            <span class="text-surface-400">Owner</span>
-            <select v-model="owner" :class="select">
-              <option value="">All owners</option>
-              <option v-for="name in owners" :key="name">{{ name }}</option>
-            </select>
-          </label>
-        </div>
-
-        <ChangeTable
-          v-if="rows.length"
-          class="mt-3"
-          :rows="rows"
-          :currency="current.currency"
-          :verdicts="report.verdicts"
-          :saving="verdict.isPending.value"
-          @verdict="saveVerdict"
-        />
-        <p v-else class="mt-3 border border-surface-800 rounded-lg p-4">
-          {{ owner ? `Nothing in this list belongs to ${owner}.` : 'Nothing to show in this list.' }}
-        </p>
-
-        <p v-if="verdict.error.value" role="alert" class="mt-3 text-amber-300">
-          Your answer was not saved. {{ errorText(verdict.error.value) }}
-        </p>
-        <p v-if="tallies.review.answered || tallies.largest.answered" class="mt-3 text-sm text-surface-300">
-          Worth discussing so far: {{ tallies.review.yes }} of {{ tallies.review.answered }} answered in Review first,
-          {{ tallies.largest.yes }} of {{ tallies.largest.answered }} in Largest open deals.
-        </p>
-      </section>
+    <template v-if="report && current && canCompare && !problem" #aside>
+      <Waterfall v-model="category" :report="current" :from="report.earlier.as_of" :to="report.later.as_of" :aria-busy="isFetching" />
+      <Notice v-if="!current.reconciled" role="alert" class="mt-4 font-semibold">
+        These changes do not add up to the difference. Do not use this report.
+      </Notice>
+      <Notice v-if="gaps" class="mt-4 text-band-soft">
+        {{ gaps }}.
+        <template v-if="current.data_gaps.amount || current.data_gaps.projected_close">
+          Without an amount or a close date, a deal is not counted in these totals.
+        </template>
+      </Notice>
     </template>
+  </PageBand>
+
+  <div class="mx-auto max-w-page px-2 pb-16 sm:px-8">
+    <Notice v-if="problem" role="alert" class="sheet mt-6 p-5">{{ errorText(problem) }}</Notice>
+    <p v-else-if="snapshots && !canCompare" class="sheet mt-6 p-5">
+      {{ snapshots.length ? 'One export is imported. Import a second one from a different date to compare them.' : 'Import two exports to compare them.' }}
+    </p>
+    <p v-else-if="!report" class="mt-6 px-2 text-ink-soft">Loading changes</p>
+
+    <section v-if="report && current && canCompare && !problem" class="mt-6" aria-labelledby="deals">
+      <h2 id="deals" class="sr-only">Deals</h2>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3 px-2 sm:px-0">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Deal list">
+          <button
+            v-for="item in lists"
+            :key="item.key"
+            type="button"
+            class="btn"
+            :aria-pressed="list === item.key && !category"
+            @click="chooseList(item.key)"
+          >
+            {{ item.label }} <span class="opacity-70">{{ item.count }}</span>
+          </button>
+          <button v-if="category" type="button" class="btn" aria-pressed="true" @click="category = null">
+            {{ categoryLabels[category] }}
+            <XMarkIcon class="h-4 w-4" aria-hidden="true" /><span class="sr-only">Clear this filter</span>
+          </button>
+        </div>
+        <label class="flex items-center gap-2 text-sm">
+          <span class="text-ink-soft">Owner</span>
+          <select v-model="owner" class="field">
+            <option value="">All owners</option>
+            <option v-for="name in owners" :key="name">{{ name }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="sheet flex items-start">
+        <div class="min-w-0 flex-1 pb-2">
+          <ChangeTable
+            v-if="rows.length"
+            v-model="selected"
+            :rows="rows"
+            :report="report"
+            :currency="current.currency"
+            :inline="!wide"
+          >
+            <template #detail="{ row }">
+              <DealPanel :row="row" :report="report" :currency="current.currency" :saving="verdict.isPending.value" @verdict="saveVerdict(row.opportunity_id, $event)" />
+            </template>
+          </ChangeTable>
+          <p v-else class="p-6">
+            {{ emptyList }}
+          </p>
+        </div>
+        <aside v-if="wide && open" aria-label="Selected deal" class="sticky top-0 w-[22rem] flex-shrink-0 self-stretch border-l border-line">
+          <div class="sticky top-0 max-h-screen overflow-y-auto p-6">
+            <DealPanel :row="open" :report="report" :currency="current.currency" :saving="verdict.isPending.value" @verdict="saveVerdict(open.opportunity_id, $event)" />
+          </div>
+        </aside>
+      </div>
+
+      <Notice v-if="verdict.error.value" role="alert" class="mt-3">
+        Your answer was not saved. {{ errorText(verdict.error.value) }}
+      </Notice>
+      <p v-if="tallies.review.answered || tallies.largest.answered" class="mt-3 px-2 text-sm text-ink-soft sm:px-0">
+        Worth discussing so far: {{ tallies.review.yes }} of {{ tallies.review.answered }} answered in Review first,
+        {{ tallies.largest.yes }} of {{ tallies.largest.answered }} in Largest open deals.
+      </p>
+    </section>
   </div>
 </template>
